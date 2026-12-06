@@ -16,65 +16,65 @@
 
 #include <MovingAverages.mqh>
 
-//--- Plot 1 : Nuage Zone Neutre (45 à 55 en fond)
+//--- Plot 1: Neutral Zone Cloud (45 to 55 background)
 #property indicator_label1  "Cloud Neutral (45-55)"
 #property indicator_type1   DRAW_FILLING
 #property indicator_color1  C'32,32,38', C'32,32,38'
 
-//--- Plot 2 : Nuage Haussier (50 vers RSI)
+//--- Plot 2: Bullish Cloud (50 to RSI)
 #property indicator_label2  "Cloud Bullish (50 -> RSI)"
 #property indicator_type2   DRAW_FILLING
 #property indicator_color2  C'18,50,25', C'18,50,25'
 
-//--- Plot 3 : Nuage Baissier (50 vers RSI)
+//--- Plot 3: Bearish Cloud (50 to RSI)
 #property indicator_label3  "Cloud Bearish (50 -> RSI)"
 #property indicator_type3   DRAW_FILLING
 #property indicator_color3  C'55,18,22', C'55,18,22'
 
-//--- Plot 4 : Nuage Surachat Extrême (> 70)
+//--- Plot 4: Extreme Overbought Cloud (> 70)
 #property indicator_label4  "Cloud Overbought (> 70)"
 #property indicator_type4   DRAW_FILLING
 #property indicator_color4  clrLimeGreen, clrLimeGreen
 
-//--- Plot 5 : Nuage Survente Extrême (< 30)
+//--- Plot 5: Extreme Oversold Cloud (< 30)
 #property indicator_label5  "Cloud Oversold (< 30)"
 #property indicator_type5   DRAW_FILLING
 #property indicator_color5  clrCrimson, clrCrimson
 
-//--- Plot 6 : Ligne RSI Principale Multi-Couleurs (MAÎTRE)
+//--- Plot 6: Multi-Color Main RSI Line (MASTER)
 #property indicator_label6  "RSI Line"
 #property indicator_type6   DRAW_COLOR_LINE
 #property indicator_style6  STYLE_SOLID
 #property indicator_width6  3
 
-//--- Plot 7 : Moyenne Mobile sur le RSI (Optionnelle)
+//--- Plot 7: Moving Average on RSI (Optional)
 #property indicator_label7  "RSI Moving Average"
 #property indicator_type7   DRAW_LINE
 #property indicator_style7  STYLE_SOLID
 #property indicator_width7  2
 #property indicator_color7  clrYellow
 
-//--- Plot 8 : Courbe RVOL (Secondaire - Fine)
+//--- Plot 8: RVOL Curve (Secondary - Thin)
 #property indicator_label8  "RVOL Curve"
 #property indicator_type8   DRAW_LINE
 #property indicator_style8  STYLE_SOLID
 #property indicator_width8  1
 #property indicator_color8  clrAqua
 
-//--- Plot 9 : Flèche Signal Achat (Zone Haute)
+//--- Plot 9: Buy Signal Arrow (Top Zone)
 #property indicator_label9  "Buy Breakout Arrow (Top Zone)"
 #property indicator_type9   DRAW_ARROW
 #property indicator_color9  clrLime
 #property indicator_width9  4
 
-//--- Plot 10 : Flèche Signal Vente (Zone Haute)
+//--- Plot 10: Sell Signal Arrow (Top Zone)
 #property indicator_label10 "Sell Breakdown Arrow (Top Zone)"
 #property indicator_type10  DRAW_ARROW
 #property indicator_color10 clrRed
 #property indicator_width10 4
 
 //+------------------------------------------------------------------+
-//| Énumération des Langues                                          |
+//| Language Enumeration                                             |
 //+------------------------------------------------------------------+
 enum ENUM_APP_LANG
 {
@@ -84,7 +84,7 @@ enum ENUM_APP_LANG
 };
 
 //+------------------------------------------------------------------+
-//| Énumération du Sens des Signaux                                  |
+//| Signal Direction Enumeration                                     |
 //+------------------------------------------------------------------+
 enum ENUM_SIGNAL_DIR
 {
@@ -94,7 +94,7 @@ enum ENUM_SIGNAL_DIR
 };
 
 //+------------------------------------------------------------------+
-//| Paramètres d'Entrée                                              |
+//| Input Parameters                                                 |
 //+------------------------------------------------------------------+
 input group "=== 0. Langue / Language ==="
 input ENUM_APP_LANG      InpLanguage         = LANG_AUTO;   // Langue / Language (Auto/EN/FR)
@@ -166,7 +166,7 @@ input color              InpColorLineBear    = clrCoral;         // Ligne baisse
 input color              InpColorLineOS      = clrCrimson;       // Ligne survente / Oversold line
 
 //+------------------------------------------------------------------+
-//| Buffers                                                          |
+//| Indicator Buffers                                                |
 //+------------------------------------------------------------------+
 double BufferNeutTop[];
 double BufferNeutBot[];
@@ -196,7 +196,7 @@ datetime lastAlertTime = 0;
 datetime lastSignalAlertTime = 0;
 
 //+------------------------------------------------------------------+
-//| Détection de la Langue                                           |
+//| Language Detection                                               |
 //+------------------------------------------------------------------+
 void InitLanguage()
 {
@@ -215,7 +215,7 @@ void InitLanguage()
 }
 
 //+------------------------------------------------------------------+
-//| Calcul des secondes réelles de trading entre deux dates          |
+//| Calculate actual trading seconds between two timestamps          |
 //+------------------------------------------------------------------+
 long TradingSecondsBetween(datetime from, datetime to)
 {
@@ -229,9 +229,9 @@ long TradingSecondsBetween(datetime from, datetime to)
       datetime sFrom, sTo;
       for(uint s = 0; SymbolInfoSessionTrade(_Symbol, dow, s, sFrom, sTo); s++)
       {
-         long a = (long)sFrom;
+         long a = (long)sFrom;            // seconds from midnight
          long b = (long)sTo;
-         if(b <= a) b += 86400;
+         if(b <= a) b += 86400;           // session crossing midnight
          datetime segStart = d + (datetime)a;
          datetime segEnd   = d + (datetime)b;
          datetime x = MathMax(segStart, from);
@@ -243,12 +243,13 @@ long TradingSecondsBetween(datetime from, datetime to)
 }
 
 //+------------------------------------------------------------------+
-//| Fonction utilitaire : RVOL (4 paramètres)                        |
+//| Utility function: RVOL calculation (4 parameters)                |
 //+------------------------------------------------------------------+
 double RVOLAt(int idx, const long &t_vol[], int total, double currentBarFrac)
 {
    if(idx < 0 || idx >= total) return 1.0;
    double curVol = (double)t_vol[idx];
+   // Pro-rata applied ONLY to current live bar idx == total - 1
    if(idx == total - 1 && currentBarFrac > 0.0)
    {
       curVol = curVol / currentBarFrac;
@@ -264,6 +265,8 @@ double RVOLAt(int idx, const long &t_vol[], int total, double currentBarFrac)
    return (avg > 0.0) ? (curVol / avg) : 1.0;
 }
 
+//+------------------------------------------------------------------+
+//| Custom indicator initialization function                         |
 //+------------------------------------------------------------------+
 int OnInit()
 {
@@ -288,6 +291,7 @@ int OnInit()
    SetIndexBuffer(15, BufferSellSignal,  INDICATOR_DATA);
    SetIndexBuffer(16, BufferState,       INDICATOR_CALCULATIONS);
 
+   // Dynamic plot labels (PLOT_LABEL) based on language and active levels
    if(isFrench)
    {
       PlotIndexSetString(0, PLOT_LABEL, StringFormat("Nuage Neutre (%.0f-%.0f) Haut;Nuage Neutre (%.0f-%.0f) Bas", InpLevelNeutralLow, InpLevelNeutralHigh, InpLevelNeutralLow, InpLevelNeutralHigh));
@@ -356,6 +360,7 @@ int OnInit()
    PlotIndexSetInteger(7, PLOT_LINE_WIDTH, InpWidthRVOLCurve);
    PlotIndexSetDouble(7,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
+   // Arrow visibility configuration based on InpSignalDirection
    PlotIndexSetInteger(8, PLOT_DRAW_TYPE, (InpShowSignals && InpSignalDirection != DIR_SELL_ONLY) ? DRAW_ARROW : DRAW_NONE);
    PlotIndexSetInteger(8, PLOT_ARROW, InpArrowCodeBuy);
    PlotIndexSetInteger(8, PLOT_LINE_COLOR, InpColorSignalBuy);
@@ -407,6 +412,8 @@ int OnInit()
 }
 
 //+------------------------------------------------------------------+
+//| Custom indicator deinitialization function                       |
+//+------------------------------------------------------------------+
 void OnDeinit(const int reason)
 {
    IndicatorRelease(h_rsi);
@@ -415,6 +422,8 @@ void OnDeinit(const int reason)
    ObjectDelete(0, objHudTXT2);
 }
 
+//+------------------------------------------------------------------+
+//| Render adaptive HUD badge with zero overlap                      |
 //+------------------------------------------------------------------+
 void DrawHUD(string block1, string block2, color textColor, color bgColor, color borderColor)
 {
@@ -430,23 +439,28 @@ void DrawHUD(string block1, string block2, color textColor, color bgColor, color
    int xPos = 15;
    int yPos = InpHUDOnMainChart ? 20 : 25;
 
+   // 1. Exact width calculation for Block 1
    uint w1 = 0, h1 = 0;
    if(!TextSetFont("Segoe UI", -InpHUDSize * 10, FW_BOLD) || !TextGetSize(block1, w1, h1) || w1 == 0)
    {
       w1 = (uint)(StringLen(block1) * (InpHUDSize * 0.88));
    }
 
+   // Block 2 starts 12 pixels after Block 1
    int xOffset2 = 10 + (int)w1 + 12;
 
+   // 2. Exact width calculation for Block 2
    uint w2 = 0, h2 = 0;
    if(!TextSetFont("Segoe UI", -InpHUDSize * 10, FW_NORMAL) || !TextGetSize(block2, w2, h2) || w2 == 0)
    {
       w2 = (uint)(StringLen(block2) * (InpHUDSize * 0.82));
    }
 
+   // Dynamic badge box sizing
    int boxWidth  = (block2 != "") ? MathMax(InpHUDWidth, xOffset2 + (int)w2 + 20) : 200;
    int boxHeight = 36;
 
+   // 3. Badge background element
    if(ObjectFind(0, objHudBG) < 0)
    {
       ObjectCreate(0, objHudBG, OBJ_RECTANGLE_LABEL, targetWindow, 0, 0);
@@ -462,6 +476,7 @@ void DrawHUD(string block1, string block2, color textColor, color bgColor, color
    ObjectSetInteger(0, objHudBG, OBJPROP_BGCOLOR, bgColor);
    ObjectSetInteger(0, objHudBG, OBJPROP_COLOR, borderColor);
 
+   // 4. Block 1 label (RSI + Volume + Average)
    if(ObjectFind(0, objHudTXT1) < 0)
    {
       ObjectCreate(0, objHudTXT1, OBJ_LABEL, targetWindow, 0, 0);
@@ -475,6 +490,7 @@ void DrawHUD(string block1, string block2, color textColor, color bgColor, color
    ObjectSetInteger(0, objHudTXT1, OBJPROP_FONTSIZE, InpHUDSize);
    ObjectSetInteger(0, objHudTXT1, OBJPROP_COLOR, textColor);
 
+   // 5. Block 2 label (RVOL + Prev + Status + %)
    if(block2 != "")
    {
       if(ObjectFind(0, objHudTXT2) < 0)
@@ -499,6 +515,8 @@ void DrawHUD(string block1, string block2, color textColor, color bgColor, color
 }
 
 //+------------------------------------------------------------------+
+//| Custom indicator iteration function                              |
+//+------------------------------------------------------------------+
 int OnCalculate(const int rates_total,
                 const int prev_calculated,
                 const datetime &time[],
@@ -513,15 +531,19 @@ int OnCalculate(const int rates_total,
    if(rates_total < InpRSIPeriod + 5)
       return 0;
 
+   // Verify that RSI has fully completed calculations across all bars
    if(BarsCalculated(h_rsi) < rates_total)
       return 0;
 
+   // Safe full buffer copy (non-series RSIBuffer)
    int copied = CopyBuffer(h_rsi, 0, 0, rates_total, RSIBuffer);
    if(copied <= 0)
       return 0;
 
+   // First valid calculated bar index
    int firstValid = InpRSIPeriod;
 
+   // Cold-start initialization (prevents startup alerts)
    if(firstRun)
    {
       if(rates_total > 2)
@@ -532,7 +554,7 @@ int OnCalculate(const int rates_total,
       firstRun = false;
    }
 
-   // 3. Calcul unique de liveFrac (SEULE source de prorata dans tout le fichier)
+   // Single calculation of liveFrac (sole pro-rata source across the file)
    double liveFrac = 1.0;
    if(InpRVOLProrata && rates_total > 0)
    {
@@ -551,6 +573,7 @@ int OnCalculate(const int rates_total,
 
    for(int i = start; i < rates_total; i++)
    {
+      // Reset drawing buffers to empty before first valid RSI bar
       if(i < firstValid)
       {
          BufferNeutTop[i]    = EMPTY_VALUE;
@@ -650,7 +673,7 @@ int OnCalculate(const int rates_total,
          ColorBuffer[i] = 3;
 
       // ==============================================================
-      // MACHINE D'ÉTAT & SIGNAUX AVEC FILTRE InpSignalDirection
+      // STATE MACHINE & SIGNALS WITH InpSignalDirection FILTER
       // ==============================================================
       BufferBuySignal[i]  = EMPTY_VALUE;
       BufferSellSignal[i] = EMPTY_VALUE;
@@ -660,6 +683,7 @@ int OnCalculate(const int rates_total,
 
       if(rsi <= InpLevelOversold)
       {
+         // Sell arrow: only if InpSignalDirection != DIR_BUY_ONLY
          if(prevState == 2 && InpShowSignals)
          {
             if(InpSignalDirection != DIR_BUY_ONLY)
@@ -668,10 +692,11 @@ int OnCalculate(const int rates_total,
                   BufferSellSignal[i] = InpSignalArrowLevel;
             }
          }
-         currState = 1;
+         currState = 1; // State machine ALWAYS tracked in both directions
       }
       else if(rsi >= InpLevelOverbought)
       {
+         // Buy arrow: only if InpSignalDirection != DIR_SELL_ONLY
          if(prevState == 1 && InpShowSignals)
          {
             if(InpSignalDirection != DIR_SELL_ONLY)
@@ -680,13 +705,13 @@ int OnCalculate(const int rates_total,
                   BufferBuySignal[i] = InpSignalArrowLevel;
             }
          }
-         currState = 2;
+         currState = 2; // State machine ALWAYS tracked in both directions
       }
 
       BufferState[i] = (double)currState;
    }
 
-   // Moyenne Mobile sur RSI
+   // Moving Average on RSI
    if(InpShowRSIMA)
    {
       switch(InpRSIMAMethod)
@@ -716,7 +741,7 @@ int OnCalculate(const int rates_total,
          BufferRSIMA[i] = EMPTY_VALUE;
    }
 
-   // 1. Courbe RVOL (appel exact à 4 paramètres avec liveFrac)
+   // RVOL Curve calculation (4-parameter call with liveFrac)
    if(InpShowRVOLCurve)
    {
       int rvolStart = MathMax(firstValid, InpVolMAPeriod + 1);
@@ -752,7 +777,7 @@ int OnCalculate(const int rates_total,
          BufferRVOLCurve[i] = EMPTY_VALUE;
    }
 
-   // 2. Calcul RVOL pour le Badge HUD (liveFrac est l'unique source de prorata)
+   // RVOL calculation for HUD badge (liveFrac as sole pro-rata source)
    double currentRSI = RSIBuffer[rates_total - 1];
    long   currentVol = tick_volume[rates_total - 1];
    double currentVolAdj = (double)currentVol / liveFrac;
@@ -767,7 +792,7 @@ int OnCalculate(const int rates_total,
 
    int smooth = MathMax(1, InpSmoothRVOL);
 
-   // 1. Appel exact à 4 paramètres pour le RVOL live
+   // Live bar RVOL calculation
    double sumLive = 0.0;
    int countLive = 0;
    for(int s = 0; s < smooth && (rates_total - 1 - s) >= 0; s++)
@@ -777,7 +802,7 @@ int OnCalculate(const int rates_total,
    }
    double liveRVOL = (countLive > 0) ? (sumLive / (double)countLive) : 1.0;
 
-   // 1. Appel exact à 4 paramètres pour le RVOL précédent (bougie fermée rates_total - 2)
+   // Previous closed bar RVOL (rates_total - 2, without pro-rata)
    double sumPrev = 0.0;
    int countPrev = 0;
    for(int s = 0; s < smooth && (rates_total - 2 - s) >= 0; s++)
@@ -792,6 +817,7 @@ int OnCalculate(const int rates_total,
    string signStr     = (diffInt > 0) ? "+" : "";
    string pctStr      = signStr + IntegerToString(diffInt) + "%";
 
+   // Localized RVOL status tags
    bool isLiveProgression = (liveRVOL >= prevRVOL);
    string statusTag = "";
    if(isFrench)
@@ -805,7 +831,7 @@ int OnCalculate(const int rates_total,
                                    : ((liveRVOL >= 1.0) ? "▼ Fading" : "▼ Drying");
    }
 
-   // Textes HUD
+   // HUD Text formatting
    string block1 = "";
    string block2 = "";
    color  uniformColor = clrSilver;
@@ -853,13 +879,13 @@ int OnCalculate(const int rates_total,
 
    DrawHUD(block1, block2, uniformColor, bgColor, borderColor);
 
-   // Alertes sur Bougie Fermée (Anti-Repeinte)
+   // Closed Bar Alerts (Non-Repainting)
    if(rates_total > 2)
    {
       int lastClosedBar = rates_total - 2;
       datetime barTime = time[lastClosedBar];
 
-      // Alertes Signaux de Cycle Complet avec filtre InpSignalDirection
+      // Full-Cycle Breakout Signal Alerts with InpSignalDirection filter
       if(barTime != lastSignalAlertTime)
       {
          int stNow  = (int)BufferState[lastClosedBar];
@@ -889,6 +915,7 @@ int OnCalculate(const int rates_total,
          {
             lastSignalAlertTime = barTime;
 
+            // Block zone alert ONLY if a signal alert was actually dispatched
             if(InpAlertOnSignal || InpEnablePush)
             {
                lastAlertTime = barTime;
@@ -898,7 +925,7 @@ int OnCalculate(const int rates_total,
          }
       }
 
-      // Alertes Niveaux Extrêmes Standard
+      // Standard Extreme Zone Alerts
       if(barTime != lastAlertTime)
       {
          double closedRSI = RSIBuffer[lastClosedBar];
