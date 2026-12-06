@@ -74,12 +74,13 @@ This project is licensed under the [MIT License](LICENSE) - free for private and
 
 ---
 ---
+---
 
 ## 👤 Author & Copyright
 
 * **Author & Lead Developer**: **Vogel Sessien Paolo BASSO**
+* **Project Type**: Personal Quantitative Trading Research & Development
 * **MQL5 Community Profile**: [vogelpaolo](https://www.mql5.com/en/users/vogelpaolo)
 * **GitHub Profile**: [@vogbasso](https://github.com/vogbasso)
 * **Official Repository**: [paolo-custom-rsi-cloud-mt5](https://github.com/vogbasso/paolo-custom-rsi-cloud-mt5)
-* **Organization / Ecosystem**: MOBIDEAL SARL Quantitative Algorithms
 * **Legal Copyright**: © 2026 Vogel Sessien Paolo BASSO. All rights reserved.
