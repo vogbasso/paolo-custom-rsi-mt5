@@ -2,7 +2,7 @@
 
 ![Platform](https://img.shields.io/badge/Platform-MetaTrader%205-blue.svg)
 ![Language](https://img.shields.io/badge/Language-MQL5-orange.svg)
-![Version](https://img.shields.io/badge/Version-15.60-green.svg)
+![Version](https://img.shields.io/badge/Version-1.00-green.svg)
 ![License](https://img.shields.io/badge/License-MIT-purple.svg)
 
 An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **Dynamic Cloud Fills**, **Relative Volume (RVOL) Integration**, **On-Chart HUD Telemetry**, and **Non-Repainting Bar-Close Alerts**.

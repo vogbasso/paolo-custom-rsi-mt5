@@ -5,7 +5,7 @@
 //+------------------------------------------------------------------+
 #property copyright "Vogel Sessien Paolo BASSO"
 #property link      "https://www.mql5.com/en/users/vogelpaolo"
-#property version   "15.60"
+#property version   "1.00"
 #property indicator_separate_window
 
 #property indicator_minimum 0.0
