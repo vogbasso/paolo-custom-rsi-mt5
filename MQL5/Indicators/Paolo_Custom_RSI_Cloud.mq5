@@ -59,17 +59,17 @@
 #property indicator_width8  1
 #property indicator_color8  clrAqua
 
-//--- Plot 9 : Flèche Signal Achat (Cycle Survente -> Surachat Confirmé)
-#property indicator_label9  "Buy Breakout Arrow (OS -> OB)"
+//--- Plot 9 : Flèche Signal Achat (Zone Haute)
+#property indicator_label9  "Buy Breakout Arrow (Top Zone)"
 #property indicator_type9   DRAW_ARROW
 #property indicator_color9  clrLime
-#property indicator_width9  3
+#property indicator_width9  4
 
-//--- Plot 10 : Flèche Signal Vente (Cycle Surachat -> Survente Confirmée)
-#property indicator_label10 "Sell Breakdown Arrow (OB -> OS)"
+//--- Plot 10 : Flèche Signal Vente (Zone Haute)
+#property indicator_label10 "Sell Breakdown Arrow (Top Zone)"
 #property indicator_type10  DRAW_ARROW
 #property indicator_color10 clrRed
-#property indicator_width10 3
+#property indicator_width10 4
 
 //+------------------------------------------------------------------+
 //| Énumération des Langues                                          |
@@ -92,14 +92,14 @@ input int                InpRSIPeriod        = 21;          // Période RSI / RS
 input ENUM_APPLIED_PRICE InpRSIAppliedPrice  = PRICE_CLOSE; // Prix appliqué / Applied Price
 input int                InpWidthRSILine     = 3;           // Épaisseur Ligne RSI / Line Width
 
-input group "=== 2. Stratégie Signaux Cycle Complet / Full-Cycle Signals ==="
+input group "=== 2. Stratégie Signaux & Flèches / Signals & Arrows ==="
 input bool               InpShowSignals      = true;        // [✔] Afficher Signaux (Survente->Surachat) ?
-input color              InpColorSignalBuy   = clrLime;     // Couleur Signal Achat (OB Confirmé)
-input color              InpColorSignalSell  = clrRed;      // Couleur Signal Vente (OS Confirmé)
+input color              InpColorSignalBuy   = clrLime;     // Couleur Signal Achat (Zone Haute)
+input color              InpColorSignalSell  = clrRed;      // Couleur Signal Vente (Zone Haute)
 input int                InpArrowCodeBuy     = 233;         // Code Flèche Achat (Wingdings 233 = ▲)
 input int                InpArrowCodeSell    = 234;         // Code Flèche Vente (Wingdings 234 = ▼)
-input int                InpSignalArrowSize  = 3;           // Taille des Flèches / Arrow Size
-input double             InpSignalArrowLevel = 92.0;        // Hauteur des Flèches (Zone Haute 80-98) / Arrow Level
+input int                InpSignalArrowSize  = 4;           // Taille des Flèches (1 à 5, Défaut 4 = Très Visible)
+input double             InpSignalArrowLevel = 92.0;        // Hauteur des Flèches (Zone Haute 80-98)
 input bool               InpAlertOnSignal    = true;        // [✔] Alerte Sonore & Pop-up sur Signal ?
 
 input group "=== 3. Aperçu Volume & RVOL / Volume Telemetry ==="
@@ -169,7 +169,7 @@ double BufferRSIMA[];
 double BufferRVOLCurve[];
 double BufferBuySignal[];
 double BufferSellSignal[];
-double BufferState[]; // 0: Neutre/Inconnu, 1: Vient de Survente (Chasse Surachat), 2: Vient de Surachat (Chasse Survente)
+double BufferState[];
 
 int    h_rsi;
 bool   isFrench = false;
@@ -251,7 +251,7 @@ int OnInit()
    PlotIndexSetInteger(7, PLOT_LINE_WIDTH, InpWidthRVOLCurve);
    PlotIndexSetDouble(7,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
-   // Flèches de Signaux
+   // Flèches bien visibles en taille 4
    PlotIndexSetInteger(8, PLOT_DRAW_TYPE, InpShowSignals ? DRAW_ARROW : DRAW_NONE);
    PlotIndexSetInteger(8, PLOT_ARROW, InpArrowCodeBuy);
    PlotIndexSetInteger(8, PLOT_LINE_COLOR, InpColorSignalBuy);
@@ -489,7 +489,7 @@ int OnCalculate(const int rates_total,
          ColorBuffer[i] = 3;
 
       // ==============================================================
-      // MACHINE D'ÉTAT : STRATÉGIE CYCLE COMPLET (SURVENTE -> SURACHAT)
+      // FLÈCHES BIEN VISIBLES AU NIVEAU HAUT (Ex: 92.0)
       // ==============================================================
       BufferBuySignal[i]  = EMPTY_VALUE;
       BufferSellSignal[i] = EMPTY_VALUE;
@@ -499,21 +499,21 @@ int OnCalculate(const int rates_total,
 
       if(rsi <= InpLevelOversold)
       {
-         // Si le marché venait d'un cycle en Surachat (State 2) -> Signal de Vente Confirmé !
+         // Venait du Surachat (State 2) -> Signal de Vente Confirmé dans la zone haute !
          if(prevState == 2 && InpShowSignals)
          {
-            BufferSellSignal[i] = InpSignalArrowLevel; // Flèche positionnée en zone haute (ex: 92)
+            BufferSellSignal[i] = InpSignalArrowLevel; // Affiché au niveau 92 tout en haut
          }
-         currState = 1; // Désormais en Survente (prêt pour chasser un Surachat)
+         currState = 1; // Enregistre l'état Survente
       }
       else if(rsi >= InpLevelOverbought)
       {
-         // Si le marché venait d'un cycle en Survente (State 1) -> Signal d'Achat Confirmé !
+         // Venait de la Survente (State 1) -> Signal d'Achat Confirmé dans la zone haute !
          if(prevState == 1 && InpShowSignals)
          {
-            BufferBuySignal[i] = InpSignalArrowLevel; // Flèche positionnée en zone haute (ex: 92)
+            BufferBuySignal[i] = InpSignalArrowLevel; // Affiché au niveau 92 tout en haut
          }
-         currState = 2; // Désormais en Surachat (prêt pour chasser une Survente)
+         currState = 2; // Enregistre l'état Surachat
       }
 
       BufferState[i] = (double)currState;
@@ -676,7 +676,6 @@ int OnCalculate(const int rates_total,
       int lastClosedBar = rates_total - 2;
       datetime barTime = time[lastClosedBar];
 
-      // A. Alertes Signaux de Cycle Complet (Achat: Survente -> Surachat | Vente: Surachat -> Survente)
       if(InpAlertOnSignal && barTime != lastSignalAlertTime)
       {
          if(BufferBuySignal[lastClosedBar] != EMPTY_VALUE)
@@ -699,7 +698,6 @@ int OnCalculate(const int rates_total,
          }
       }
 
-      // B. Alertes Niveaux Extrêmes Standard
       if(InpEnableAlerts && barTime != lastAlertTime)
       {
          double closedRSI = RSIBuffer[lastClosedBar];
