@@ -229,9 +229,9 @@ long TradingSecondsBetween(datetime from, datetime to)
       datetime sFrom, sTo;
       for(uint s = 0; SymbolInfoSessionTrade(_Symbol, dow, s, sFrom, sTo); s++)
       {
-         long a = (long)sFrom;            // seconds from midnight
+         long a = (long)sFrom;
          long b = (long)sTo;
-         if(b <= a) b += 86400;           // session crossing midnight
+         if(b <= a) b += 86400;
          datetime segStart = d + (datetime)a;
          datetime segEnd   = d + (datetime)b;
          datetime x = MathMax(segStart, from);
@@ -263,6 +263,30 @@ double RVOLAt(int idx, const long &t_vol[], int total, double currentBarFrac)
    }
    double avg = (count > 0) ? (sumVol / (double)count) : curVol;
    return (avg > 0.0) ? (curVol / avg) : 1.0;
+}
+
+//+------------------------------------------------------------------+
+//| Utility function: Format volume with thousand separator          |
+//+------------------------------------------------------------------+
+string FormatVolumeProj(long val, bool isFr)
+{
+   string s = IntegerToString(val);
+   int len = StringLen(s);
+   if(len > 3)
+   {
+      string sep = isFr ? " " : ",";
+      string res = "";
+      int count = 0;
+      for(int k = len - 1; k >= 0; k--)
+      {
+         res = StringSubstr(s, k, 1) + res;
+         count++;
+         if(count % 3 == 0 && k > 0)
+            res = sep + res;
+      }
+      return res;
+   }
+   return s;
 }
 
 //+------------------------------------------------------------------+
@@ -741,7 +765,7 @@ int OnCalculate(const int rates_total,
          BufferRSIMA[i] = EMPTY_VALUE;
    }
 
-   // RVOL Curve calculation (4-parameter call with liveFrac)
+   // 1. RVOL Curve calculation (InpSmoothRVOL smoothing applied ONLY to the curve)
    if(InpShowRVOLCurve)
    {
       int rvolStart = MathMax(firstValid, InpVolMAPeriod + 1);
@@ -777,10 +801,13 @@ int OnCalculate(const int rates_total,
          BufferRVOLCurve[i] = EMPTY_VALUE;
    }
 
-   // RVOL calculation for HUD badge (liveFrac as sole pro-rata source)
+   // 1. HUD Badge RVOL: Current bar prorated alone (unsmoothed) & previous closed bar alone (unsmoothed)
+   double liveRVOL = (rates_total > 0) ? RVOLAt(rates_total - 1, tick_volume, rates_total, liveFrac) : 1.0;
+   double prevRVOL = (rates_total > 1) ? RVOLAt(rates_total - 2, tick_volume, rates_total, 1.0) : 1.0;
+
+   // 2. Volume consistent with RVOL: raw volume and projected volume when prorated and liveFrac < 1
    double currentRSI = RSIBuffer[rates_total - 1];
    long   currentVol = tick_volume[rates_total - 1];
-   double currentVolAdj = (double)currentVol / liveFrac;
 
    int c1 = 0; double sV1 = 0.0;
    for(int v = 1; v <= InpVolMAPeriod && (rates_total - 1 - v) >= 0; v++)
@@ -788,36 +815,33 @@ int OnCalculate(const int rates_total,
       sV1 += (double)tick_volume[rates_total - 1 - v];
       c1++;
    }
-   double avgVol1 = (c1 > 0) ? (sV1 / (double)c1) : currentVolAdj;
+   double avgVol1 = (c1 > 0) ? (sV1 / (double)c1) : (double)currentVol;
 
-   int smooth = MathMax(1, InpSmoothRVOL);
-
-   // Live bar RVOL calculation
-   double sumLive = 0.0;
-   int countLive = 0;
-   for(int s = 0; s < smooth && (rates_total - 1 - s) >= 0; s++)
+   string volStr = "";
+   if(InpRVOLProrata && liveFrac < 0.999)
    {
-      sumLive += RVOLAt(rates_total - 1 - s, tick_volume, rates_total, liveFrac);
-      countLive++;
+      long projVol = (long)MathRound((double)currentVol / liveFrac);
+      string strProj = FormatVolumeProj(projVol, isFrench);
+      if(isFrench)
+         volStr = StringFormat("Vol: %I64d → %s proj. (Moy: %.0f)", currentVol, strProj, avgVol1);
+      else
+         volStr = StringFormat("Vol: %I64d → %s proj. (Avg: %.0f)", currentVol, strProj, avgVol1);
    }
-   double liveRVOL = (countLive > 0) ? (sumLive / (double)countLive) : 1.0;
-
-   // Previous closed bar RVOL (rates_total - 2, without pro-rata)
-   double sumPrev = 0.0;
-   int countPrev = 0;
-   for(int s = 0; s < smooth && (rates_total - 2 - s) >= 0; s++)
+   else
    {
-      sumPrev += RVOLAt(rates_total - 2 - s, tick_volume, rates_total, 1.0);
-      countPrev++;
+      if(isFrench)
+         volStr = StringFormat("Vol: %I64d (Moy: %.0f)", currentVol, avgVol1);
+      else
+         volStr = StringFormat("Vol: %I64d (Avg: %.0f)", currentVol, avgVol1);
    }
-   double prevRVOL = (countPrev > 0) ? (sumPrev / (double)countPrev) : 1.0;
 
+   // 3. Explicit percentage: [Δ RVOL +/-XX%]
    double rvolDiffPct = (prevRVOL > 0.0) ? (((liveRVOL - prevRVOL) / prevRVOL) * 100.0) : 0.0;
    int    diffInt     = (int)MathRound(rvolDiffPct);
    string signStr     = (diffInt > 0) ? "+" : "";
-   string pctStr      = signStr + IntegerToString(diffInt) + "%";
+   string pctStr      = StringFormat("[Δ RVOL %s%d%%]", signStr, diffInt);
 
-   // Localized RVOL status tags
+   // RVOL status tag logic
    bool isLiveProgression = (liveRVOL >= prevRVOL);
    string statusTag = "";
    if(isFrench)
@@ -838,7 +862,6 @@ int OnCalculate(const int rates_total,
    color  bgColor      = C'18,18,24';
    color  borderColor  = clrDimGray;
 
-   string labelAvg  = isFrench ? "Moy" : "Avg";
    string labelPrev = isFrench ? "Préc" : "Prev";
 
    if(currentRSI >= InpLevelOverbought)
@@ -847,7 +870,7 @@ int OnCalculate(const int rates_total,
       bgColor      = C'10,38,15';
       borderColor  = clrLimeGreen;
       string obTag = isFrench ? "⚡ SURACHAT" : "⚡ OVERBOUGHT";
-      block1       = StringFormat("%s : %.2f  |  Vol: %I64d (%s: %.0f)  |", obTag, currentRSI, currentVol, labelAvg, avgVol1);
+      block1       = StringFormat("%s : %.2f  |  %s  |", obTag, currentRSI, volStr);
    }
    else if(currentRSI <= InpLevelOversold)
    {
@@ -855,7 +878,7 @@ int OnCalculate(const int rates_total,
       bgColor      = C'42,10,14';
       borderColor  = clrCrimson;
       string osTag = isFrench ? "⚡ SURVENTE" : "⚡ OVERSOLD";
-      block1       = StringFormat("%s : %.2f  |  Vol: %I64d (%s: %.0f)  |", osTag, currentRSI, currentVol, labelAvg, avgVol1);
+      block1       = StringFormat("%s : %.2f  |  %s  |", osTag, currentRSI, volStr);
    }
    else
    {
@@ -867,13 +890,13 @@ int OnCalculate(const int rates_total,
 
          bgColor     = C'18,18,24';
          borderColor = clrDimGray;
-         block1      = StringFormat("RSI (%d) : %.2f  |  Vol: %I64d (%s: %.0f)  |", InpRSIPeriod, currentRSI, currentVol, labelAvg, avgVol1);
+         block1      = StringFormat("RSI (%d) : %.2f  |  %s  |", InpRSIPeriod, currentRSI, volStr);
       }
    }
 
    if(InpShowRVOLText && block1 != "")
    {
-      block2 = StringFormat("RVOL: %.2fx (%s: %.2fx)  %s [%s]", 
+      block2 = StringFormat("RVOL: %.2fx (%s: %.2fx)  %s %s", 
                             liveRVOL, labelPrev, prevRVOL, statusTag, pctStr);
    }
 
