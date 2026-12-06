@@ -70,3 +70,13 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **D
 ## 📄 License
 
 This project is licensed under the [MIT License](LICENSE) - free for private and commercial algorithmic trading.
+
+
+---
+
+## 👤 Author & Copyright
+
+* **Author & Lead Developer**: **Vogel Sessien Paolo BASSO**
+* **GitHub Profile**: [@vogbasso](https://github.com/vogbasso)
+* **Organization / Ecosystem**: MOBIDEAL SARL Quantitative Algorithms
+* **Legal Copyright**: © 2026 Vogel Sessien Paolo BASSO. All rights reserved.

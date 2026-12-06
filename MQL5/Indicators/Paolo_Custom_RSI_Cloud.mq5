@@ -1,10 +1,10 @@
 //+------------------------------------------------------------------+
 //|                                       Paolo_Custom_RSI_Cloud.mq5 |
-//|                                  Copyright 2026, Algo Trading    |
+//|                   Copyright 2026, Vogel Sessien Paolo BASSO     |
 //|                                             https://www.mql5.com |
 //+------------------------------------------------------------------+
-#property copyright "Algo Trading"
-#property link      "https://www.mql5.com"
+#property copyright "Vogel Sessien Paolo BASSO"
+#property link      "https://github.com/vogbasso/paolo-custom-rsi-cloud-mt5"
 #property version   "15.60"
 #property indicator_separate_window
 
