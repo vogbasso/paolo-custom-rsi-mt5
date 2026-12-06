@@ -94,76 +94,76 @@ enum ENUM_SIGNAL_DIR
 };
 
 //+------------------------------------------------------------------+
-//| Paramètres d'Entrée                                              |
+//| Paramètres d'Entrée (1. Libellés bilingues Français / English)  |
 //+------------------------------------------------------------------+
-input group "=== 0. Language / Langue ==="
-input ENUM_APP_LANG      InpLanguage         = LANG_AUTO;   // Language / Langue (Auto/EN/FR)
+input group "=== 0. Langue / Language ==="
+input ENUM_APP_LANG      InpLanguage         = LANG_AUTO;   // Langue / Language (Auto/EN/FR)
 
 input group "=== 1. Paramètres du RSI / RSI Settings ==="
-input int                InpRSIPeriod        = 21;          // Période RSI / RSI Period
-input ENUM_APPLIED_PRICE InpRSIAppliedPrice  = PRICE_CLOSE; // Prix appliqué / Applied Price
-input int                InpWidthRSILine     = 3;           // Épaisseur Ligne RSI / Line Width
+input int                InpRSIPeriod        = 21;          // Période du RSI / RSI period
+input ENUM_APPLIED_PRICE InpRSIAppliedPrice  = PRICE_CLOSE; // Prix appliqué / Applied price
+input int                InpWidthRSILine     = 3;           // Épaisseur ligne RSI / RSI line width
 
 input group "=== 2. Stratégie Signaux & Flèches / Signals & Arrows ==="
-input bool               InpShowSignals      = true;        // [✔] Afficher Signaux (Survente->Surachat) ?
-input ENUM_SIGNAL_DIR    InpSignalDirection  = DIR_BOTH;    // Sens des signaux / Signal Direction
-input bool               InpArrowsClosedOnly = true;        // [✔] Flèches uniquement sur bougie fermée
-input color              InpColorSignalBuy   = clrLime;     // Couleur Signal Achat (Zone Haute)
-input color              InpColorSignalSell  = clrRed;      // Couleur Signal Vente (Zone Haute)
-input int                InpArrowCodeBuy     = 233;         // Code Flèche Achat (Wingdings 233 = ▲)
-input int                InpArrowCodeSell    = 234;         // Code Flèche Vente (Wingdings 234 = ▼)
-input int                InpSignalArrowSize  = 4;           // Taille des Flèches (1 à 5, Défaut 4 = Très Visible)
-input double             InpSignalArrowLevel = 92.0;        // Hauteur des Flèches (Zone Haute 80-98)
-input bool               InpAlertOnSignal    = true;        // [✔] Alerte sur Signal (même si flèches masquées)
+input bool               InpShowSignals      = true;        // Afficher les signaux / Show signals
+input ENUM_SIGNAL_DIR    InpSignalDirection  = DIR_BOTH;    // Sens des signaux / Signal direction
+input bool               InpArrowsClosedOnly = true;        // Flèches sur bougie fermée uniquement / Arrows on closed bars only
+input color              InpColorSignalBuy   = clrLime;     // Couleur flèche achat / Buy arrow color
+input color              InpColorSignalSell  = clrRed;      // Couleur flèche vente / Sell arrow color
+input int                InpArrowCodeBuy     = 233;         // Code flèche achat (Wingdings 233) / Buy arrow code
+input int                InpArrowCodeSell    = 234;         // Code flèche vente (Wingdings 234) / Sell arrow code
+input int                InpSignalArrowSize  = 4;           // Taille des flèches (1-5) / Arrow size (1-5)
+input double             InpSignalArrowLevel = 92.0;        // Hauteur des flèches (80-98) / Arrow level (80-98)
+input bool               InpAlertOnSignal    = true;        // Alerte sur signal (même flèches masquées) / Signal alert (even if arrows hidden)
 
-input group "=== 3. Aperçu Volume & RVOL / Volume Telemetry ==="
-input bool               InpShowRVOLText     = true;        // [✔] Afficher Vol & RVOL dans le Badge ?
-input bool               InpRVOLProrata      = true;        // [✔] RVOL au prorata du temps écoulé
-input int                InpVolMAPeriod      = 21;          // Période de référence RVOL / Lookback
-input int                InpSmoothRVOL       = 2;           // Lissage RVOL / RVOL Smoothing
-input bool               InpShowRVOLCurve    = true;        // [✔] Afficher courbe RVOL / Draw Curve ?
-input color              InpColorRVOLCurve   = clrAqua;     // Couleur courbe RVOL / Curve Color
-input int                InpWidthRVOLCurve   = 1;           // Épaisseur courbe RVOL / Curve Width
+input group "=== 3. Aperçu Volume & RVOL / Volume & RVOL Telemetry ==="
+input bool               InpShowRVOLText     = true;        // Vol & RVOL dans le badge / Vol & RVOL in badge
+input bool               InpRVOLProrata      = true;        // RVOL au prorata des heures de cotation / RVOL pro-rata (trading hours)
+input int                InpVolMAPeriod      = 21;          // Période de référence RVOL / Lookback period
+input int                InpSmoothRVOL       = 2;           // Lissage RVOL / RVOL smoothing
+input bool               InpShowRVOLCurve    = true;        // Courbe RVOL dans la sous-fenêtre / RVOL curve in subwindow
+input color              InpColorRVOLCurve   = clrAqua;     // Couleur courbe RVOL / RVOL curve color
+input int                InpWidthRVOLCurve   = 1;           // Épaisseur courbe RVOL / RVOL curve width
 
 input group "=== 4. Moyenne Mobile sur le RSI / RSI Moving Average ==="
-input bool               InpShowRSIMA        = false;       // [ ] Afficher MM sur RSI / Show RSI MA ?
-input int                InpRSIMAPeriod      = 50;          // Période de la MM (Défaut 50)
-input ENUM_MA_METHOD     InpRSIMAMethod      = MODE_SMA;    // Méthode de la MM / MA Method
-input color              InpColorRSIMA       = clrYellow;   // Couleur de la MM / MA Color
+input bool               InpShowRSIMA        = false;       // Afficher la MM sur le RSI / Show MA on RSI
+input int                InpRSIMAPeriod      = 50;          // Période de la MM / MA period
+input ENUM_MA_METHOD     InpRSIMAMethod      = MODE_SMA;    // Méthode de la MM / MA method
+input color              InpColorRSIMA       = clrYellow;   // Couleur de la MM / MA color
 
 input group "=== 5. Niveaux Personnalisables / Custom Levels ==="
-input double             InpLevelOverbought  = 70.0;        // Surachat / Overbought (> 70)
-input double             InpLevelNeutralHigh = 55.0;        // Neutre Haut / Neutral High
-input double             InpLevelMid         = 50.0;        // Médian / Midline (50)
-input double             InpLevelNeutralLow  = 45.0;        // Neutre Bas / Neutral Low
-input double             InpLevelOversold    = 30.0;        // Survente / Oversold (< 30)
+input double             InpLevelOverbought  = 70.0;        // Niveau surachat / Overbought level
+input double             InpLevelNeutralHigh = 55.0;        // Borne haute neutre / Neutral high level
+input double             InpLevelMid         = 50.0;        // Niveau médian / Midline level (50)
+input double             InpLevelNeutralLow  = 45.0;        // Borne basse neutre / Neutral low level
+input double             InpLevelOversold    = 30.0;        // Niveau survente / Oversold level
 
-input group "=== 6. Badge HUD ==="
-input bool               InpShowHUD          = true;        // [✔] Afficher le Badge HUD ?
-input bool               InpHUDOnMainChart   = false;       // Afficher sur le Graphique Principal ?
-input ENUM_BASE_CORNER   InpHUDCorner        = CORNER_LEFT_UPPER; // Coin d'affichage / Corner
-input int                InpHUDSize          = 10;          // Taille de police / Font Size
-input int                InpHUDWidth         = 660;         // Largeur minimale HUD / Min Width
-input bool               InpHUDOnlyExtreme   = false;       // Uniquement en Surachat / Survente ?
+input group "=== 6. Badge HUD / HUD Badge ==="
+input bool               InpShowHUD          = true;        // Afficher le badge / Show badge
+input bool               InpHUDOnMainChart   = false;       // Badge sur le graphique principal / Badge on main chart
+input ENUM_BASE_CORNER   InpHUDCorner        = CORNER_LEFT_UPPER; // Coin d'affichage / Display corner
+input int                InpHUDSize          = 10;          // Taille de police / Font size
+input int                InpHUDWidth         = 660;         // Largeur minimale du badge / Minimum badge width
+input bool               InpHUDOnlyExtreme   = false;       // Badge en surachat/survente uniquement / Badge only in OB/OS
 
 input group "=== 7. Alertes de Zone / Zone Alerts ==="
-input bool               InpEnableAlerts     = true;        // Alertes Pop-up sonores / Pop-up Alerts
-input bool               InpEnablePush       = false;       // Notifications Push mobile / Push Alerts
+input bool               InpEnableAlerts     = true;        // Alertes sonores & pop-up / Sound & pop-up alerts
+input bool               InpEnablePush       = false;       // Notifications push mobiles / Mobile push notifications
 
 input group "=== 8. Couleurs des Nuages / Cloud Colors ==="
-input bool               InpShowClouds       = true;        // Afficher les nuages / Show Clouds ?
-input color              InpColorCloudBull   = C'18,55,25'; // Nuage Hausse / Bullish Cloud
-input color              InpColorCloudBear   = C'60,18,22'; // Nuage Baisse / Bearish Cloud
-input color              InpColorCloudOB     = clrLimeGreen;// Nuage Surachat / Overbought
-input color              InpColorCloudOS     = clrCrimson;  // Nuage Survente / Oversold
-input color              InpColorCloudNeut   = C'32,32,38'; // Nuage Neutre / Neutral Corridor
+input bool               InpShowClouds       = true;        // Afficher les nuages / Show clouds
+input color              InpColorCloudBull   = C'18,55,25'; // Nuage hausse (50 -> RSI) / Bullish cloud (50 -> RSI)
+input color              InpColorCloudBear   = C'60,18,22'; // Nuage baisse (50 -> RSI) / Bearish cloud (50 -> RSI)
+input color              InpColorCloudOB     = clrLimeGreen;// Nuage surachat extrême / Extreme overbought cloud
+input color              InpColorCloudOS     = clrCrimson;  // Nuage survente extrême / Extreme oversold cloud
+input color              InpColorCloudNeut   = C'32,32,38'; // Nuage zone neutre / Neutral corridor cloud
 
 input group "=== 9. Couleurs de la Ligne / Line Colors ==="
-input color              InpColorLineOB      = clrLimeGreen;     // Ligne Surachat / Overbought
-input color              InpColorLineBull    = clrMediumSeaGreen;// Ligne Hausse / Bullish
-input color              InpColorLineNeut    = clrSilver;        // Ligne Neutre / Neutral
-input color              InpColorLineBear    = clrCoral;         // Ligne Baisse / Bearish
-input color              InpColorLineOS      = clrCrimson;       // Ligne Survente / Oversold
+input color              InpColorLineOB      = clrLimeGreen;     // Ligne surachat / Overbought line
+input color              InpColorLineBull    = clrMediumSeaGreen;// Ligne hausse / Bullish line
+input color              InpColorLineNeut    = clrSilver;        // Ligne neutre / Neutral line
+input color              InpColorLineBear    = clrCoral;         // Ligne baisse / Bearish line
+input color              InpColorLineOS      = clrCrimson;       // Ligne survente / Oversold line
 
 //+------------------------------------------------------------------+
 //| Buffers                                                          |
@@ -215,7 +215,7 @@ void InitLanguage()
 }
 
 //+------------------------------------------------------------------+
-//| 2. Calcul des secondes réelles de trading entre deux dates       |
+//| Calcul des secondes réelles de trading entre deux dates          |
 //+------------------------------------------------------------------+
 long TradingSecondsBetween(datetime from, datetime to)
 {
@@ -229,9 +229,9 @@ long TradingSecondsBetween(datetime from, datetime to)
       datetime sFrom, sTo;
       for(uint s = 0; SymbolInfoSessionTrade(_Symbol, dow, s, sFrom, sTo); s++)
       {
-         long a = (long)sFrom;            // secondes depuis minuit
+         long a = (long)sFrom;
          long b = (long)sTo;
-         if(b <= a) b += 86400;           // session qui passe minuit
+         if(b <= a) b += 86400;
          datetime segStart = d + (datetime)a;
          datetime segEnd   = d + (datetime)b;
          datetime x = MathMax(segStart, from);
@@ -243,13 +243,12 @@ long TradingSecondsBetween(datetime from, datetime to)
 }
 
 //+------------------------------------------------------------------+
-//| Fonction utilitaire : RVOL avec prorata pré-calculé (bougie live)|
+//| Fonction utilitaire : RVOL avec prorata dynamique                |
 //+------------------------------------------------------------------+
 double RVOLAt(int idx, const long &t_vol[], int total, double currentBarFrac)
 {
    if(idx < 0 || idx >= total) return 1.0;
    double curVol = (double)t_vol[idx];
-   // Prorata appliqué UNIQUEMENT à la bougie en cours idx == total - 1
    if(idx == total - 1 && currentBarFrac > 0.0)
    {
       curVol = curVol / currentBarFrac;
@@ -288,6 +287,34 @@ int OnInit()
    SetIndexBuffer(14, BufferBuySignal,   INDICATOR_DATA);
    SetIndexBuffer(15, BufferSellSignal,  INDICATOR_DATA);
    SetIndexBuffer(16, BufferState,       INDICATOR_CALCULATIONS);
+
+   // 3. Définition dynamique des noms des tracés (PLOT_LABEL) selon la langue et les niveaux réels
+   if(isFrench)
+   {
+      PlotIndexSetString(0, PLOT_LABEL, StringFormat("Nuage Neutre (%.0f-%.0f) Haut;Nuage Neutre (%.0f-%.0f) Bas", InpLevelNeutralLow, InpLevelNeutralHigh, InpLevelNeutralLow, InpLevelNeutralHigh));
+      PlotIndexSetString(1, PLOT_LABEL, StringFormat("Nuage Haussier (%.0f->RSI);Médiane (%.0f)", InpLevelMid, InpLevelMid));
+      PlotIndexSetString(2, PLOT_LABEL, StringFormat("Médiane (%.0f);Nuage Baissier (%.0f->RSI)", InpLevelMid, InpLevelMid));
+      PlotIndexSetString(3, PLOT_LABEL, StringFormat("Nuage Surachat (>%.0f);Seuil Surachat (%.0f)", InpLevelOverbought, InpLevelOverbought));
+      PlotIndexSetString(4, PLOT_LABEL, StringFormat("Seuil Survente (%.0f);Nuage Survente (<%.0f)", InpLevelOversold, InpLevelOversold));
+      PlotIndexSetString(5, PLOT_LABEL, StringFormat("Ligne RSI (%d)", InpRSIPeriod));
+      PlotIndexSetString(6, PLOT_LABEL, StringFormat("Moyenne Mobile RSI (%d)", InpRSIMAPeriod));
+      PlotIndexSetString(7, PLOT_LABEL, "Courbe RVOL");
+      PlotIndexSetString(8, PLOT_LABEL, "Flèche Achat");
+      PlotIndexSetString(9, PLOT_LABEL, "Flèche Vente");
+   }
+   else
+   {
+      PlotIndexSetString(0, PLOT_LABEL, StringFormat("Neutral Cloud (%.0f-%.0f) High;Neutral Cloud (%.0f-%.0f) Low", InpLevelNeutralLow, InpLevelNeutralHigh, InpLevelNeutralLow, InpLevelNeutralHigh));
+      PlotIndexSetString(1, PLOT_LABEL, StringFormat("Bullish Cloud (%.0f->RSI);Midline (%.0f)", InpLevelMid, InpLevelMid));
+      PlotIndexSetString(2, PLOT_LABEL, StringFormat("Midline (%.0f);Bearish Cloud (%.0f->RSI)", InpLevelMid, InpLevelMid));
+      PlotIndexSetString(3, PLOT_LABEL, StringFormat("Overbought Cloud (>%.0f);Overbought Level (%.0f)", InpLevelOverbought, InpLevelOverbought));
+      PlotIndexSetString(4, PLOT_LABEL, StringFormat("Oversold Level (%.0f);Oversold Cloud (<%.0f)", InpLevelOversold, InpLevelOversold));
+      PlotIndexSetString(5, PLOT_LABEL, StringFormat("RSI Line (%d)", InpRSIPeriod));
+      PlotIndexSetString(6, PLOT_LABEL, StringFormat("RSI Moving Average (%d)", InpRSIMAPeriod));
+      PlotIndexSetString(7, PLOT_LABEL, "RVOL Curve");
+      PlotIndexSetString(8, PLOT_LABEL, "Buy Arrow");
+      PlotIndexSetString(9, PLOT_LABEL, "Sell Arrow");
+   }
 
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 0, InpColorCloudNeut);
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 1, InpColorCloudNeut);
@@ -506,7 +533,7 @@ int OnCalculate(const int rates_total,
       firstRun = false;
    }
 
-   // 2. Calcul unique de liveFrac pour la bougie en cours (évite tout ralentissement)
+   // Calcul unique de liveFrac pour la bougie en cours
    double liveFrac = 1.0;
    if(InpRVOLProrata && rates_total > 0)
    {
@@ -642,7 +669,7 @@ int OnCalculate(const int rates_total,
                   BufferSellSignal[i] = InpSignalArrowLevel;
             }
          }
-         currState = 1; // Machine à états TOUJOURS calculée dans les deux sens
+         currState = 1;
       }
       else if(rsi >= InpLevelOverbought)
       {
@@ -654,7 +681,7 @@ int OnCalculate(const int rates_total,
                   BufferBuySignal[i] = InpSignalArrowLevel;
             }
          }
-         currState = 2; // Machine à états TOUJOURS calculée dans les deux sens
+         currState = 2;
       }
 
       BufferState[i] = (double)currState;
@@ -690,7 +717,7 @@ int OnCalculate(const int rates_total,
          BufferRSIMA[i] = EMPTY_VALUE;
    }
 
-   // 2. Courbe RVOL (utilise liveFrac calculé une seule fois pour rates_total-1)
+   // Courbe RVOL
    if(InpShowRVOLCurve)
    {
       int rvolStart = MathMax(firstValid, InpVolMAPeriod + 1);
@@ -709,7 +736,7 @@ int OnCalculate(const int rates_total,
          int rCount = 0;
          for(int s = 0; s < smooth && (i - s) >= 0; s++)
          {
-            sumR += RVOLAt(i - s, tick_volume, rates_total, liveFrac);
+            sumR += RVOLAt(i - s, tick_volume, time, rates_total, InpRVOLProrata);
             rCount++;
          }
          double rvol_i = (rCount > 0) ? (sumR / (double)rCount) : 1.0;
@@ -726,10 +753,18 @@ int OnCalculate(const int rates_total,
          BufferRVOLCurve[i] = EMPTY_VALUE;
    }
 
-   // 2. Calcul RVOL pour le Badge HUD avec liveFrac (aucune duplication de calcul)
+   // Calcul RVOL pour le Badge HUD
    double currentRSI = RSIBuffer[rates_total - 1];
    long   currentVol = tick_volume[rates_total - 1];
-   double currentVolAdj = (double)currentVol / liveFrac;
+
+   double currentVolAdj = (double)currentVol;
+   if(InpRVOLProrata)
+   {
+      double elapsed = (double)(TimeCurrent() - time[rates_total - 1]);
+      double barSec  = (double)PeriodSeconds(_Period);
+      double frac    = MathMax(0.05, MathMin(1.0, elapsed / barSec));
+      currentVolAdj  = (double)currentVol / frac;
+   }
 
    int c1 = 0; double sV1 = 0.0;
    for(int v = 1; v <= InpVolMAPeriod && (rates_total - 1 - v) >= 0; v++)
@@ -745,17 +780,16 @@ int OnCalculate(const int rates_total,
    int countLive = 0;
    for(int s = 0; s < smooth && (rates_total - 1 - s) >= 0; s++)
    {
-      sumLive += RVOLAt(rates_total - 1 - s, tick_volume, rates_total, liveFrac);
+      sumLive += RVOLAt(rates_total - 1 - s, tick_volume, time, rates_total, InpRVOLProrata);
       countLive++;
    }
    double liveRVOL = (countLive > 0) ? (sumLive / (double)countLive) : 1.0;
 
-   // 2. Bougie fermée précédente rates_total - 2 : strictement sans prorata (1.0)
    double sumPrev = 0.0;
    int countPrev = 0;
    for(int s = 0; s < smooth && (rates_total - 2 - s) >= 0; s++)
    {
-      sumPrev += RVOLAt(rates_total - 2 - s, tick_volume, rates_total, 1.0);
+      sumPrev += RVOLAt(rates_total - 2 - s, tick_volume, time, rates_total, false);
       countPrev++;
    }
    double prevRVOL = (countPrev > 0) ? (sumPrev / (double)countPrev) : 1.0;
@@ -765,17 +799,18 @@ int OnCalculate(const int rates_total,
    string signStr     = (diffInt > 0) ? "+" : "";
    string pctStr      = signStr + IntegerToString(diffInt) + "%";
 
+   // 2. Étiquettes d'état RVOL harmonisées
    bool isLiveProgression = (liveRVOL >= prevRVOL);
    string statusTag = "";
    if(isFrench)
    {
       statusTag = isLiveProgression ? ((liveRVOL >= 1.0) ? "▲ Fort" : "▲ Réveil")
-                                   : ((liveRVOL >= 1.0) ? "▼ Échec" : "▼ Contrac");
+                                   : ((liveRVOL >= 1.0) ? "▼ Essoufflement" : "▼ Repli");
    }
    else
    {
-      statusTag = isLiveProgression ? ((liveRVOL >= 1.0) ? "▲ Strong" : "▲ Surge")
-                                   : ((liveRVOL >= 1.0) ? "▼ Failure" : "▼ Contrac");
+      statusTag = isLiveProgression ? ((liveRVOL >= 1.0) ? "▲ Strong" : "▲ Waking")
+                                   : ((liveRVOL >= 1.0) ? "▼ Fading" : "▼ Drying");
    }
 
    // Textes HUD
@@ -832,13 +867,13 @@ int OnCalculate(const int rates_total,
       int lastClosedBar = rates_total - 2;
       datetime barTime = time[lastClosedBar];
 
-      // 1. Alertes Signaux de Cycle Complet : Détection directe sur BufferState (indépendant d'InpShowSignals)
+      // Alertes Signaux de Cycle Complet avec filtre InpSignalDirection
       if(barTime != lastSignalAlertTime)
       {
          int stNow  = (int)BufferState[lastClosedBar];
          int stPrev = (lastClosedBar > 0) ? (int)BufferState[lastClosedBar - 1] : 0;
-         bool rawBuy  = (stPrev == 1 && stNow == 2);   // survente -> surachat
-         bool rawSell = (stPrev == 2 && stNow == 1);   // surachat -> survente
+         bool rawBuy  = (stPrev == 1 && stNow == 2);
+         bool rawSell = (stPrev == 2 && stNow == 1);
 
          bool signalFired = false;
          string signalMsg = "";
@@ -862,7 +897,6 @@ int OnCalculate(const int rates_total,
          {
             lastSignalAlertTime = barTime;
 
-            // Ne bloque l'alerte de zone QUE si une alerte de signal est réellement émise
             if(InpAlertOnSignal || InpEnablePush)
             {
                lastAlertTime = barTime;
@@ -872,7 +906,7 @@ int OnCalculate(const int rates_total,
          }
       }
 
-      // Alertes Niveaux Extrêmes Standard (uniquement si aucun signal n'est parti)
+      // Alertes Niveaux Extrêmes Standard
       if(barTime != lastAlertTime)
       {
          double closedRSI = RSIBuffer[lastClosedBar];
