@@ -84,7 +84,7 @@ enum ENUM_APP_LANG
 };
 
 //+------------------------------------------------------------------+
-//| 1. Énumération du Sens des Signaux                               |
+//| Énumération du Sens des Signaux                                  |
 //+------------------------------------------------------------------+
 enum ENUM_SIGNAL_DIR
 {
@@ -114,7 +114,7 @@ input int                InpArrowCodeBuy     = 233;         // Code Flèche Acha
 input int                InpArrowCodeSell    = 234;         // Code Flèche Vente (Wingdings 234 = ▼)
 input int                InpSignalArrowSize  = 4;           // Taille des Flèches (1 à 5, Défaut 4 = Très Visible)
 input double             InpSignalArrowLevel = 92.0;        // Hauteur des Flèches (Zone Haute 80-98)
-input bool               InpAlertOnSignal    = true;        // [✔] Alerte Sonore & Pop-up sur Signal ?
+input bool               InpAlertOnSignal    = true;        // [✔] Alerte sur Signal (même si flèches masquées)
 
 input group "=== 3. Aperçu Volume & RVOL / Volume Telemetry ==="
 input bool               InpShowRVOLText     = true;        // [✔] Afficher Vol & RVOL dans le Badge ?
@@ -196,6 +196,8 @@ datetime lastAlertTime = 0;
 datetime lastSignalAlertTime = 0;
 
 //+------------------------------------------------------------------+
+//| Détection de la Langue                                           |
+//+------------------------------------------------------------------+
 void InitLanguage()
 {
    if(InpLanguage == LANG_FR)
@@ -213,18 +215,44 @@ void InitLanguage()
 }
 
 //+------------------------------------------------------------------+
-//| 6. Fonction utilitaire : RVOL avec prorata dynamique             |
+//| 2. Calcul des secondes réelles de trading entre deux dates       |
 //+------------------------------------------------------------------+
-double RVOLAt(int idx, const long &t_vol[], const datetime &t_time[], int total, bool useProrata)
+long TradingSecondsBetween(datetime from, datetime to)
+{
+   if(to <= from) return 0;
+   long total = 0;
+   datetime dayStart = from - (from % 86400);
+   for(datetime d = dayStart; d < to; d += 86400)
+   {
+      MqlDateTime md; TimeToStruct(d, md);
+      ENUM_DAY_OF_WEEK dow = (ENUM_DAY_OF_WEEK)md.day_of_week;
+      datetime sFrom, sTo;
+      for(uint s = 0; SymbolInfoSessionTrade(_Symbol, dow, s, sFrom, sTo); s++)
+      {
+         long a = (long)sFrom;            // secondes depuis minuit
+         long b = (long)sTo;
+         if(b <= a) b += 86400;           // session qui passe minuit
+         datetime segStart = d + (datetime)a;
+         datetime segEnd   = d + (datetime)b;
+         datetime x = MathMax(segStart, from);
+         datetime y = MathMin(segEnd, to);
+         if(y > x) total += (long)(y - x);
+      }
+   }
+   return total;
+}
+
+//+------------------------------------------------------------------+
+//| Fonction utilitaire : RVOL avec prorata pré-calculé (bougie live)|
+//+------------------------------------------------------------------+
+double RVOLAt(int idx, const long &t_vol[], int total, double currentBarFrac)
 {
    if(idx < 0 || idx >= total) return 1.0;
    double curVol = (double)t_vol[idx];
-   if(idx == total - 1 && useProrata)
+   // Prorata appliqué UNIQUEMENT à la bougie en cours idx == total - 1
+   if(idx == total - 1 && currentBarFrac > 0.0)
    {
-      double elapsed = (double)(TimeCurrent() - t_time[idx]);
-      double barSec  = (double)PeriodSeconds(_Period);
-      double frac    = MathMax(0.05, MathMin(1.0, elapsed / barSec));
-      curVol         = curVol / frac;
+      curVol = curVol / currentBarFrac;
    }
    int count = 0;
    double sumVol = 0.0;
@@ -302,7 +330,6 @@ int OnInit()
    PlotIndexSetInteger(7, PLOT_LINE_WIDTH, InpWidthRVOLCurve);
    PlotIndexSetDouble(7,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
-   // 5. Masquage du tracé selon InpSignalDirection
    PlotIndexSetInteger(8, PLOT_DRAW_TYPE, (InpShowSignals && InpSignalDirection != DIR_SELL_ONLY) ? DRAW_ARROW : DRAW_NONE);
    PlotIndexSetInteger(8, PLOT_ARROW, InpArrowCodeBuy);
    PlotIndexSetInteger(8, PLOT_LINE_COLOR, InpColorSignalBuy);
@@ -479,6 +506,21 @@ int OnCalculate(const int rates_total,
       firstRun = false;
    }
 
+   // 2. Calcul unique de liveFrac pour la bougie en cours (évite tout ralentissement)
+   double liveFrac = 1.0;
+   if(InpRVOLProrata && rates_total > 0)
+   {
+      datetime barOpen  = time[rates_total - 1];
+      datetime barClose = barOpen + (datetime)PeriodSeconds(_Period);
+      long tradedSoFar  = TradingSecondsBetween(barOpen, TimeCurrent());
+      long tradedTotal  = TradingSecondsBetween(barOpen, barClose);
+      if(tradedTotal > 0)
+         liveFrac = (double)tradedSoFar / (double)tradedTotal;
+      else
+         liveFrac = (double)(TimeCurrent() - barOpen) / (double)PeriodSeconds(_Period);
+      liveFrac = MathMax(0.05, MathMin(1.0, liveFrac));
+   }
+
    int start = (prev_calculated == 0) ? 0 : prev_calculated - 1;
 
    for(int i = start; i < rates_total; i++)
@@ -582,7 +624,7 @@ int OnCalculate(const int rates_total,
          ColorBuffer[i] = 3;
 
       // ==============================================================
-      // 3. MACHINE D'ÉTAT & SIGNAUX AVEC FILTRE InpSignalDirection
+      // MACHINE D'ÉTAT & SIGNAUX AVEC FILTRE InpSignalDirection
       // ==============================================================
       BufferBuySignal[i]  = EMPTY_VALUE;
       BufferSellSignal[i] = EMPTY_VALUE;
@@ -592,7 +634,6 @@ int OnCalculate(const int rates_total,
 
       if(rsi <= InpLevelOversold)
       {
-         // 3. Flèche de vente : seulement si InpSignalDirection != DIR_BUY_ONLY
          if(prevState == 2 && InpShowSignals)
          {
             if(InpSignalDirection != DIR_BUY_ONLY)
@@ -601,11 +642,10 @@ int OnCalculate(const int rates_total,
                   BufferSellSignal[i] = InpSignalArrowLevel;
             }
          }
-         currState = 1; // 3. Machine à états TOUJOURS calculée dans les deux sens
+         currState = 1; // Machine à états TOUJOURS calculée dans les deux sens
       }
       else if(rsi >= InpLevelOverbought)
       {
-         // 3. Flèche d'achat : seulement si InpSignalDirection != DIR_SELL_ONLY
          if(prevState == 1 && InpShowSignals)
          {
             if(InpSignalDirection != DIR_SELL_ONLY)
@@ -614,7 +654,7 @@ int OnCalculate(const int rates_total,
                   BufferBuySignal[i] = InpSignalArrowLevel;
             }
          }
-         currState = 2; // 3. Machine à états TOUJOURS calculée dans les deux sens
+         currState = 2; // Machine à états TOUJOURS calculée dans les deux sens
       }
 
       BufferState[i] = (double)currState;
@@ -650,7 +690,7 @@ int OnCalculate(const int rates_total,
          BufferRSIMA[i] = EMPTY_VALUE;
    }
 
-   // 6. Courbe RVOL (avec le même prorata sur i == rates_total-1)
+   // 2. Courbe RVOL (utilise liveFrac calculé une seule fois pour rates_total-1)
    if(InpShowRVOLCurve)
    {
       int rvolStart = MathMax(firstValid, InpVolMAPeriod + 1);
@@ -669,7 +709,7 @@ int OnCalculate(const int rates_total,
          int rCount = 0;
          for(int s = 0; s < smooth && (i - s) >= 0; s++)
          {
-            sumR += RVOLAt(i - s, tick_volume, time, rates_total, InpRVOLProrata);
+            sumR += RVOLAt(i - s, tick_volume, rates_total, liveFrac);
             rCount++;
          }
          double rvol_i = (rCount > 0) ? (sumR / (double)rCount) : 1.0;
@@ -686,18 +726,10 @@ int OnCalculate(const int rates_total,
          BufferRVOLCurve[i] = EMPTY_VALUE;
    }
 
-   // Calcul RVOL pour le Badge HUD
+   // 2. Calcul RVOL pour le Badge HUD avec liveFrac (aucune duplication de calcul)
    double currentRSI = RSIBuffer[rates_total - 1];
    long   currentVol = tick_volume[rates_total - 1];
-
-   double currentVolAdj = (double)currentVol;
-   if(InpRVOLProrata)
-   {
-      double elapsed = (double)(TimeCurrent() - time[rates_total - 1]);
-      double barSec  = (double)PeriodSeconds(_Period);
-      double frac    = MathMax(0.05, MathMin(1.0, elapsed / barSec));
-      currentVolAdj  = (double)currentVol / frac;
-   }
+   double currentVolAdj = (double)currentVol / liveFrac;
 
    int c1 = 0; double sV1 = 0.0;
    for(int v = 1; v <= InpVolMAPeriod && (rates_total - 1 - v) >= 0; v++)
@@ -713,16 +745,17 @@ int OnCalculate(const int rates_total,
    int countLive = 0;
    for(int s = 0; s < smooth && (rates_total - 1 - s) >= 0; s++)
    {
-      sumLive += RVOLAt(rates_total - 1 - s, tick_volume, time, rates_total, InpRVOLProrata);
+      sumLive += RVOLAt(rates_total - 1 - s, tick_volume, rates_total, liveFrac);
       countLive++;
    }
    double liveRVOL = (countLive > 0) ? (sumLive / (double)countLive) : 1.0;
 
+   // 2. Bougie fermée précédente rates_total - 2 : strictement sans prorata (1.0)
    double sumPrev = 0.0;
    int countPrev = 0;
    for(int s = 0; s < smooth && (rates_total - 2 - s) >= 0; s++)
    {
-      sumPrev += RVOLAt(rates_total - 2 - s, tick_volume, time, rates_total, false);
+      sumPrev += RVOLAt(rates_total - 2 - s, tick_volume, rates_total, 1.0);
       countPrev++;
    }
    double prevRVOL = (countPrev > 0) ? (sumPrev / (double)countPrev) : 1.0;
@@ -799,20 +832,25 @@ int OnCalculate(const int rates_total,
       int lastClosedBar = rates_total - 2;
       datetime barTime = time[lastClosedBar];
 
-      // 4. Alertes Signaux de Cycle Complet avec filtre InpSignalDirection
+      // 1. Alertes Signaux de Cycle Complet : Détection directe sur BufferState (indépendant d'InpShowSignals)
       if(barTime != lastSignalAlertTime)
       {
+         int stNow  = (int)BufferState[lastClosedBar];
+         int stPrev = (lastClosedBar > 0) ? (int)BufferState[lastClosedBar - 1] : 0;
+         bool rawBuy  = (stPrev == 1 && stNow == 2);   // survente -> surachat
+         bool rawSell = (stPrev == 2 && stNow == 1);   // surachat -> survente
+
          bool signalFired = false;
          string signalMsg = "";
 
-         if(BufferBuySignal[lastClosedBar] != EMPTY_VALUE && InpSignalDirection != DIR_SELL_ONLY)
+         if(rawBuy && InpSignalDirection != DIR_SELL_ONLY)
          {
             signalFired = true;
             signalMsg = isFrench
                ? StringFormat("🚀 SIGNAL ACHAT CONFIRMÉ - %s [%s] : Le RSI entre en Surachat (%.2f >= %.0f) après un cycle complet depuis la Survente !", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOverbought)
                : StringFormat("🚀 BUY BREAKOUT SIGNAL - %s [%s] : RSI entered Overbought (%.2f >= %.0f) after a full cycle from Oversold!", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOverbought);
          }
-         else if(BufferSellSignal[lastClosedBar] != EMPTY_VALUE && InpSignalDirection != DIR_BUY_ONLY)
+         else if(rawSell && InpSignalDirection != DIR_BUY_ONLY)
          {
             signalFired = true;
             signalMsg = isFrench
@@ -823,14 +861,14 @@ int OnCalculate(const int rates_total,
          if(signalFired)
          {
             lastSignalAlertTime = barTime;
-            lastAlertTime       = barTime;
+            lastAlertTime       = barTime; // Bloque l'alerte de zone redondante
 
             if(InpAlertOnSignal) Alert(signalMsg);
             if(InpEnablePush)    SendNotification(signalMsg);
          }
       }
 
-      // Alertes Niveaux Extrêmes Standard
+      // Alertes Niveaux Extrêmes Standard (uniquement si aucun signal n'est parti)
       if(barTime != lastAlertTime)
       {
          double closedRSI = RSIBuffer[lastClosedBar];
