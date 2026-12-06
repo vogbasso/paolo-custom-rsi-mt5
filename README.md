@@ -97,7 +97,7 @@ Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux
 * **Project Type**: Personal Quantitative Trading Research & Development
 * **MQL5 Community Profile**: [vogelpaolo](https://www.mql5.com/en/users/vogelpaolo)
 * **GitHub Profile**: [@vogbasso](https://github.com/vogbasso)
-* **Official Repository**: [paolo-custom-rsi-cloud-mt5](https://github.com/vogbasso/paolo-custom-rsi-cloud-mt5)
+* **Official Repository**: [paolo-custom-rsi-mt5](https://github.com/vogbasso/paolo-custom-rsi-mt5)
 * **Legal Copyright**: © 2026 Vogel Sessien Paolo BASSO. All rights reserved.
 
 ---
