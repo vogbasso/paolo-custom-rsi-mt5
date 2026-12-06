@@ -99,6 +99,7 @@ input color              InpColorSignalSell  = clrRed;      // Couleur Signal Ve
 input int                InpArrowCodeBuy     = 233;         // Code Flèche Achat (Wingdings 233 = ▲)
 input int                InpArrowCodeSell    = 234;         // Code Flèche Vente (Wingdings 234 = ▼)
 input int                InpSignalArrowSize  = 3;           // Taille des Flèches / Arrow Size
+input double             InpSignalArrowLevel = 92.0;        // Hauteur des Flèches (Zone Haute 80-98) / Arrow Level
 input bool               InpAlertOnSignal    = true;        // [✔] Alerte Sonore & Pop-up sur Signal ?
 
 input group "=== 3. Aperçu Volume & RVOL / Volume Telemetry ==="
@@ -501,7 +502,7 @@ int OnCalculate(const int rates_total,
          // Si le marché venait d'un cycle en Surachat (State 2) -> Signal de Vente Confirmé !
          if(prevState == 2 && InpShowSignals)
          {
-            BufferSellSignal[i] = InpLevelOversold; // Flèche positionnée sur la ligne 30
+            BufferSellSignal[i] = InpSignalArrowLevel; // Flèche positionnée en zone haute (ex: 92)
          }
          currState = 1; // Désormais en Survente (prêt pour chasser un Surachat)
       }
@@ -510,7 +511,7 @@ int OnCalculate(const int rates_total,
          // Si le marché venait d'un cycle en Survente (State 1) -> Signal d'Achat Confirmé !
          if(prevState == 1 && InpShowSignals)
          {
-            BufferBuySignal[i] = InpLevelOverbought; // Flèche positionnée sur la ligne 70
+            BufferBuySignal[i] = InpSignalArrowLevel; // Flèche positionnée en zone haute (ex: 92)
          }
          currState = 2; // Désormais en Surachat (prêt pour chasser une Survente)
       }

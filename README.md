@@ -19,8 +19,8 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **F
 ### 🌟 Key Features
 
 * **🚀 Full-Cycle Momentum Breakout Signals (Pullback Filtered)**:
-  * 🟢 **Buy Signal (▲ Lime Arrow at 70)**: Triggered **the exact moment Overbought (>= 70) is confirmed**, but ONLY if the market previously came from a full cycle in **Oversold (<= 30)**. Pullbacks from overbought to 50 returning to 70 are strictly ignored!
-  * 🔴 **Sell Signal (▼ Red Arrow at 30)**: Triggered **the exact moment Oversold (<= 30) is confirmed**, but ONLY if the market previously completed a full cycle from **Overbought (>= 70)**.
+  * 🟢 **Buy Signal (▲ Lime Arrow anchored in Top Zone (level 92))**: Triggered **the exact moment Overbought (>= 70) is confirmed**, but ONLY if the market previously came from a full cycle in **Oversold (<= 30)**. Pullbacks from overbought to 50 returning to 70 are strictly ignored!
+  * 🔴 **Sell Signal (▼ Red Arrow anchored in Top Zone (level 92))**: Triggered **the exact moment Oversold (<= 30) is confirmed**, but ONLY if the market previously completed a full cycle from **Overbought (>= 70)**.
 * **🌍 Native Bilingual Engine (EN / FR)**: Dynamic auto-detection of MetaTrader terminal language (`TerminalInfoString`). Automatically switches HUD telemetry, directional tags (`▲ Strong / ▲ Surge`), and signal alerts between English and French.
 * **☁️ Dynamic RSI Clouds (Drawing Fill)**:
   * 🟢 **Bullish Cloud**: Expands from 50 up to RSI level.
@@ -70,8 +70,8 @@ Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux
 ### 🌟 Fonctionnalités Principales
 
 * **🚀 Signaux de Breakout par Cycle Complet (Filtre Anti-Pullback)** :
-  * 🟢 **Signal d'Achat (▲ Flèche Verte à 70)** : Se déclenche **au moment exact où le Surachat (>= 70) est confirmé**, à la condition expresse que le marché provienne d'un **cycle complet en Survente (<= 30)**. Si le RSI quitte le surachat pour revenir à 50 puis repart à 70, c'est un simple pullback : aucun signal n'est envoyé !
-  * 🔴 **Signal de Vente (▼ Flèche Rouge à 30)** : Se déclenche **au moment exact où la Survente (<= 30) est confirmée**, à la condition expresse que le marché provienne d'un **cycle complet en Surachat (>= 70)**.
+  * 🟢 **Signal d'Achat (▲ Flèche Verte ancrée en zone haute (niveau 92))** : Se déclenche **au moment exact où le Surachat (>= 70) est confirmé**, à la condition expresse que le marché provienne d'un **cycle complet en Survente (<= 30)**. Si le RSI quitte le surachat pour revenir à 50 puis repart à 70, c'est un simple pullback : aucun signal n'est envoyé !
+  * 🔴 **Signal de Vente (▼ Flèche Rouge ancrée en zone haute (niveau 92))** : Se déclenche **au moment exact où la Survente (<= 30) est confirmée**, à la condition expresse que le marché provienne d'un **cycle complet en Surachat (>= 70)**.
 * **🌍 Moteur Bilingue Natif (FR / EN)** : Détection automatique de la langue de votre terminal MT5 (`TerminalInfoString`). Bascule automatiquement le badge HUD, les étiquettes (`▲ Fort / ▲ Réveil`) et les alertes en français ou en anglais.
 * **☁️ Nuages RSI Dynamiques (Drawing Fill)** :
   * 🟢 **Nuage Haussier** : Expansion visuelle de 50 vers le niveau du RSI.
