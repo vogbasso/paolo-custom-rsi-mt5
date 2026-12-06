@@ -4,7 +4,7 @@
 //|                                             https://www.mql5.com |
 //+------------------------------------------------------------------+
 #property copyright "Vogel Sessien Paolo BASSO"
-#property link      "https://github.com/vogbasso/paolo-custom-rsi-cloud-mt5"
+#property link      "https://www.mql5.com/en/users/vogelpaolo"
 #property version   "15.60"
 #property indicator_separate_window
 
