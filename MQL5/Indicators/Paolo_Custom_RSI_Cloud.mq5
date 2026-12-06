@@ -861,10 +861,14 @@ int OnCalculate(const int rates_total,
          if(signalFired)
          {
             lastSignalAlertTime = barTime;
-            lastAlertTime       = barTime; // Bloque l'alerte de zone redondante
 
-            if(InpAlertOnSignal) Alert(signalMsg);
-            if(InpEnablePush)    SendNotification(signalMsg);
+            // Ne bloque l'alerte de zone QUE si une alerte de signal est réellement émise
+            if(InpAlertOnSignal || InpEnablePush)
+            {
+               lastAlertTime = barTime;
+               if(InpAlertOnSignal) Alert(signalMsg);
+               if(InpEnablePush)    SendNotification(signalMsg);
+            }
          }
       }
 
