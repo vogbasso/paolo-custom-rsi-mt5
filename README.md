@@ -36,6 +36,18 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **F
 
 ---
 
+### 📥 Installation (MT5)
+
+1. Open MetaTrader 5.
+2. Go to **File** > **Open Data Folder**.
+3. Navigate to `MQL5/Indicators/`.
+4. Copy `Paolo_Custom_RSI.mq5` into this folder.
+5. In MetaEditor, open the file and compile (**F7**). (*MovingAverages.mqh* is included by default in MT5.)
+6. In MT5, open **Navigator** (`Ctrl+N`) > right-click on **Indicators** > **Refresh**.
+7. Drag and drop **"Paolo Custom RSI"** onto a chart.
+
+---
+
 ### ⚙️ Parameters (Français / English)
 
 | Parameter | Default | Description |
@@ -88,6 +100,41 @@ Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux
   * Étiquettes d'état harmonisées : `▲ Fort`, `▲ Réveil`, `▼ Essoufflement`, `▼ Repli`.
 * **🔔 Alertes à la Clôture de Bougie (Anti-Repeinte)** :
   * Calculé strictement sur bougie fermée (`rates_total - 2`) avec alertes indépendantes de l'affichage des flèches.
+
+---
+
+### 📥 Guide d'Installation (MT5)
+
+1. Ouvrir MetaTrader 5.
+2. Aller dans **Fichier** > **Ouvrir le dossier des données**.
+3. Aller dans `MQL5/Indicators/`.
+4. Copier `Paolo_Custom_RSI.mq5` dans ce dossier.
+5. Dans MetaEditor, ouvrir le fichier et compiler (**F7**). (*MovingAverages.mqh* est inclus en standard dans MT5.)
+6. Dans MT5, ouvrir le **Navigateur** (`Ctrl+N`) > clic droit sur **Indicateurs** > **Actualiser**.
+7. Glisser **"Paolo Custom RSI"** sur un graphique.
+
+---
+
+### ⚙️ Paramètres Clés
+
+| Paramètre | Défaut | Description |
+| :--- | :--- | :--- |
+| `InpLanguage` | `LANG_AUTO` | Langue / Language (Auto/EN/FR) |
+| `InpRSIPeriod` | `21` | Période du RSI / RSI period |
+| `InpShowSignals` | `true` | Afficher les signaux / Show signals |
+| `InpSignalDirection` | `DIR_BOTH` | Sens des signaux / Signal direction (Les 2 sens, Achat uniquement, Vente uniquement) |
+| `InpArrowsClosedOnly` | `true` | Flèches sur bougie fermée uniquement / Arrows on closed bars only |
+| `InpSignalArrowLevel` | `92.0` | Hauteur des flèches (80-98) / Arrow level (80-98) |
+| `InpColorSignalBuy` | `clrLime` | Couleur flèche achat / Buy arrow color |
+| `InpColorSignalSell` | `clrRed` | Couleur flèche vente / Sell arrow color |
+| `InpSignalArrowSize` | `4` | Taille des flèches (1-5) / Arrow size (1-5) |
+| `InpAlertOnSignal` | `true` | Alerte sur signal (même flèches masquées) / Signal alert (even if arrows hidden) |
+| `InpRVOLProrata` | `true` | RVOL au prorata des heures de cotation / RVOL pro-rata (trading hours) |
+| `InpVolMAPeriod` | `21` | Période de référence RVOL / Lookback period |
+| `InpSmoothRVOL` | `2` | Lissage RVOL / RVOL smoothing |
+| `InpShowRSIMA` | `false` | Afficher la MM sur le RSI / Show MA on RSI |
+| `InpRSIMAPeriod` | `50` | Période de la MM / MA period |
+| `InpShowHUD` | `true` | Afficher le badge / Show badge |
 
 ---
 
