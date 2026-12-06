@@ -29,7 +29,7 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **F
   * ⚡ **Extreme Zones**: Dedicated highlight fills for Overbought (> 70) and Oversold (< 30).
 * **🎨 Multi-Color Dynamic Curve**: Smooth 5-color gradient transitioning according to momentum states (Overbought, Bullish, Neutral, Bearish, Oversold).
 * **📊 Integrated RVOL Engine (Volume + Momentum)**:
-  * Real-time calculation of Relative Volume with **Trading Hours Pro-rata (`InpRVOLProrata`)** and true rolling multi-bar smoothing.
+  * Badge: current bar RVOL (pro-rated) vs last closed bar, with projected volume. Smoothing applies to the RVOL curve only.
   * Harmonized live telemetry status tags: `▲ Strong`, `▲ Waking`, `▼ Fading`, `▼ Drying`.
 * **🔔 Non-Repainting Bar-Close Alerts**:
   * Evaluated strictly on closed bars (`rates_total - 2`) with independent control for audio/pop-up and mobile push notifications.
@@ -96,7 +96,7 @@ Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux
   * ⚡ **Zones Extrêmes** : Surlignage contrasté du Surachat (> 70) et de la Survente (< 30).
 * **🎨 Courbe Multi-Couleurs Dynamique** : Gradient de 5 couleurs qui change en direct selon l'état de momentum du marché.
 * **📊 Moteur RVOL Intégré (Volume + Momentum)** :
-  * Calcul du Volume Relatif avec **Prorata des heures de cotation réelles (`InpRVOLProrata`)** et vrai lissage glissant.
+  * Badge : RVOL de la bougie en cours (proratisée) comparé à la dernière bougie fermée, avec volume projeté. Le lissage s'applique uniquement à la courbe RVOL.
   * Étiquettes d'état harmonisées : `▲ Fort`, `▲ Réveil`, `▼ Essoufflement`, `▼ Repli`.
 * **🔔 Alertes à la Clôture de Bougie (Anti-Repeinte)** :
   * Calculé strictement sur bougie fermée (`rates_total - 2`) avec alertes indépendantes de l'affichage des flèches.
