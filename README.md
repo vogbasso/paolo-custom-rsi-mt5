@@ -69,7 +69,7 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **F
 | `InpShowRVOLText` | `true` | Vol & RVOL dans le badge / Vol & RVOL in badge |
 | `InpRVOLProrata` | `true` | RVOL au prorata des heures de cotation / RVOL pro-rata (trading hours) |
 | `InpVolMAPeriod` | `21` | Période de référence RVOL / Lookback period |
-| `InpSmoothRVOL` | `2` | Lissage RVOL / RVOL smoothing |
+| `InpSmoothRVOL` | `2` | Lissage de la courbe RVOL / RVOL curve smoothing |
 | `InpShowRVOLCurve` | `true` | Courbe RVOL dans la sous-fenêtre / RVOL curve in subwindow |
 | `InpShowRSIMA` | `false` | Afficher la MM sur le RSI / Show MA on RSI |
 | `InpRSIMAPeriod` | `50` | Période de la MM / MA period |
@@ -131,7 +131,7 @@ Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux
 | `InpAlertOnSignal` | `true` | Alerte sur signal (même flèches masquées) / Signal alert (even if arrows hidden) |
 | `InpRVOLProrata` | `true` | RVOL au prorata des heures de cotation / RVOL pro-rata (trading hours) |
 | `InpVolMAPeriod` | `21` | Période de référence RVOL / Lookback period |
-| `InpSmoothRVOL` | `2` | Lissage RVOL / RVOL smoothing |
+| `InpSmoothRVOL` | `2` | Lissage de la courbe RVOL / RVOL curve smoothing |
 | `InpShowRSIMA` | `false` | Afficher la MM sur le RSI / Show MA on RSI |
 | `InpRSIMAPeriod` | `50` | Période de la MM / MA period |
 | `InpShowHUD` | `true` | Afficher le badge / Show badge |

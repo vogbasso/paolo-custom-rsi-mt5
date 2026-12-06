@@ -120,7 +120,7 @@ input group "=== 3. Aperçu Volume & RVOL / Volume & RVOL Telemetry ==="
 input bool               InpShowRVOLText     = true;        // Vol & RVOL dans le badge / Vol & RVOL in badge
 input bool               InpRVOLProrata      = true;        // RVOL au prorata des heures de cotation / RVOL pro-rata (trading hours)
 input int                InpVolMAPeriod      = 21;          // Période de référence RVOL / Lookback period
-input int                InpSmoothRVOL       = 2;           // Lissage RVOL / RVOL smoothing
+input int                InpSmoothRVOL       = 2;           // Lissage de la courbe RVOL / RVOL curve smoothing
 input bool               InpShowRVOLCurve    = true;        // Courbe RVOL dans la sous-fenêtre / RVOL curve in subwindow
 input color              InpColorRVOLCurve   = clrAqua;     // Couleur courbe RVOL / RVOL curve color
 input int                InpWidthRVOLCurve   = 1;           // Épaisseur courbe RVOL / RVOL curve width
@@ -229,9 +229,9 @@ long TradingSecondsBetween(datetime from, datetime to)
       datetime sFrom, sTo;
       for(uint s = 0; SymbolInfoSessionTrade(_Symbol, dow, s, sFrom, sTo); s++)
       {
-         long a = (long)sFrom;
+         long a = (long)sFrom;            // seconds from midnight
          long b = (long)sTo;
-         if(b <= a) b += 86400;
+         if(b <= a) b += 86400;           // session crossing midnight
          datetime segStart = d + (datetime)a;
          datetime segEnd   = d + (datetime)b;
          datetime x = MathMax(segStart, from);
@@ -384,7 +384,6 @@ int OnInit()
    PlotIndexSetInteger(7, PLOT_LINE_WIDTH, InpWidthRVOLCurve);
    PlotIndexSetDouble(7,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
-   // Arrow visibility configuration based on InpSignalDirection
    PlotIndexSetInteger(8, PLOT_DRAW_TYPE, (InpShowSignals && InpSignalDirection != DIR_SELL_ONLY) ? DRAW_ARROW : DRAW_NONE);
    PlotIndexSetInteger(8, PLOT_ARROW, InpArrowCodeBuy);
    PlotIndexSetInteger(8, PLOT_LINE_COLOR, InpColorSignalBuy);
@@ -765,7 +764,7 @@ int OnCalculate(const int rates_total,
          BufferRSIMA[i] = EMPTY_VALUE;
    }
 
-   // 1. RVOL Curve calculation (InpSmoothRVOL smoothing applied ONLY to the curve)
+   // RVOL Curve calculation (4-parameter call with liveFrac)
    if(InpShowRVOLCurve)
    {
       int rvolStart = MathMax(firstValid, InpVolMAPeriod + 1);
@@ -801,11 +800,11 @@ int OnCalculate(const int rates_total,
          BufferRVOLCurve[i] = EMPTY_VALUE;
    }
 
-   // 1. HUD Badge RVOL: Current bar prorated alone (unsmoothed) & previous closed bar alone (unsmoothed)
+   // 1. HUD Badge RVOL: Current bar prorated alone & previous closed bar alone (unsmoothed)
    double liveRVOL = (rates_total > 0) ? RVOLAt(rates_total - 1, tick_volume, rates_total, liveFrac) : 1.0;
    double prevRVOL = (rates_total > 1) ? RVOLAt(rates_total - 2, tick_volume, rates_total, 1.0) : 1.0;
 
-   // 2. Volume consistent with RVOL: raw volume and projected volume when prorated and liveFrac < 1
+   // 1. Format all 3 volume numbers with FormatVolumeProj for uniform thousands separators
    double currentRSI = RSIBuffer[rates_total - 1];
    long   currentVol = tick_volume[rates_total - 1];
 
@@ -817,22 +816,25 @@ int OnCalculate(const int rates_total,
    }
    double avgVol1 = (c1 > 0) ? (sV1 / (double)c1) : (double)currentVol;
 
+   string strCur = FormatVolumeProj(currentVol, isFrench);
+   string strAvg = FormatVolumeProj((long)MathRound(avgVol1), isFrench);
+
    string volStr = "";
    if(InpRVOLProrata && liveFrac < 0.999)
    {
       long projVol = (long)MathRound((double)currentVol / liveFrac);
       string strProj = FormatVolumeProj(projVol, isFrench);
       if(isFrench)
-         volStr = StringFormat("Vol: %I64d → %s proj. (Moy: %.0f)", currentVol, strProj, avgVol1);
+         volStr = StringFormat("Vol: %s → %s proj. (Moy: %s)", strCur, strProj, strAvg);
       else
-         volStr = StringFormat("Vol: %I64d → %s proj. (Avg: %.0f)", currentVol, strProj, avgVol1);
+         volStr = StringFormat("Vol: %s → %s proj. (Avg: %s)", strCur, strProj, strAvg);
    }
    else
    {
       if(isFrench)
-         volStr = StringFormat("Vol: %I64d (Moy: %.0f)", currentVol, avgVol1);
+         volStr = StringFormat("Vol: %s (Moy: %s)", strCur, strAvg);
       else
-         volStr = StringFormat("Vol: %I64d (Avg: %.0f)", currentVol, avgVol1);
+         volStr = StringFormat("Vol: %s (Avg: %s)", strCur, strAvg);
    }
 
    // 3. Explicit percentage: [Δ RVOL +/-XX%]
