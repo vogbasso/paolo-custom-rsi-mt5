@@ -14,13 +14,13 @@
 
 ## 🇬🇧 English
 
-An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **Full-Cycle Momentum Breakout Signals**, **Dynamic Cloud Fills**, **Relative Volume (RVOL) Telemetry**, **Adaptive Zero-Overlap HUD**, and **Non-Repainting Bar-Close Alerts**.
+An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **Full-Cycle Momentum Breakout Signals**, **Top-Zone Signal Banner**, **Dynamic Cloud Fills**, **Relative Volume (RVOL) Telemetry**, **Adaptive Zero-Overlap HUD**, and **Non-Repainting Bar-Close Alerts**.
 
 ### 🌟 Key Features
 
 * **🚀 Full-Cycle Momentum Breakout Signals (Pullback Filtered)**:
-  * 🟢 **Buy Signal (▲ Lime Arrow anchored in Top Zone (level 92))**: Triggered **the exact moment Overbought (>= 70) is confirmed**, but ONLY if the market previously came from a full cycle in **Oversold (<= 30)**. Pullbacks from overbought to 50 returning to 70 are strictly ignored!
-  * 🔴 **Sell Signal (▼ Red Arrow anchored in Top Zone (level 92))**: Triggered **the exact moment Oversold (<= 30) is confirmed**, but ONLY if the market previously completed a full cycle from **Overbought (>= 70)**.
+  * 🟢 **Buy Signal (▲ Lime Arrow in Top Zone - Level 92)**: Triggered **the exact moment Overbought (>= 70) is confirmed**, but ONLY if the market previously came from a full cycle in **Oversold (<= 30)**. Pullbacks from overbought returning to overbought are strictly ignored!
+  * 🔴 **Sell Signal (▼ Red Arrow in Top Zone - Level 92)**: Triggered **the exact moment Oversold (<= 30) is confirmed**, but ONLY if the market previously completed a full cycle from **Overbought (>= 70)**.
 * **🌍 Native Bilingual Engine (EN / FR)**: Dynamic auto-detection of MetaTrader terminal language (`TerminalInfoString`). Automatically switches HUD telemetry, directional tags (`▲ Strong / ▲ Surge`), and signal alerts between English and French.
 * **☁️ Dynamic RSI Clouds (Drawing Fill)**:
   * 🟢 **Bullish Cloud**: Expands from 50 up to RSI level.
@@ -29,21 +29,9 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **F
   * ⚡ **Extreme Zones**: Dedicated highlight fills for Overbought (> 70) and Oversold (< 30).
 * **🎨 Multi-Color Dynamic Curve**: Smooth 5-color gradient transitioning according to momentum states (Overbought, Bullish, Neutral, Bearish, Oversold).
 * **📊 Integrated RVOL Engine (Volume + Momentum)**:
-  * Real-time calculation of Relative Volume against customizable rolling benchmarks.
-  * Status tagging in HUD: `▲ Strong`, `▲ Surge`, `▼ Failure`, `▼ Contrac`.
+  * Real-time calculation of Relative Volume with **Elapsed-Bar Pro-rata option (`InpRVOLProrata`)** and true rolling multi-bar smoothing.
 * **🔔 Non-Repainting Bar-Close Alerts**:
-  * Evaluated strictly on bar completion (`rates_total - 2`) to eliminate false signals and repaint bugs.
-
----
-
-### 📥 Installation (MT5)
-
-1. Open your **MetaTrader 5** terminal.
-2. Go to **File** > **Open Data Folder**.
-3. Navigate to `MQL5/Indicators/`.
-4. Copy `Paolo_Custom_RSI_Cloud.mq5` into this folder.
-5. In MT5, open the **Navigator** window (`Ctrl+N`), right-click on **Indicators** and click **Refresh**.
-6. Attach **Paolo Custom RSI Cloud** to any chart.
+  * Evaluated strictly on closed bars (`rates_total - 2`) with independent control for audio/pop-up and mobile push notifications.
 
 ---
 
@@ -54,47 +42,62 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **F
 | `InpLanguage` | `LANG_AUTO` | Auto-detect, English, or Français |
 | `InpRSIPeriod` | `21` | Momentum lookback period |
 | `InpShowSignals` | `true` | Show Full-Cycle Breakout signal arrows |
-| `InpColorSignalBuy` | `clrLime` | Buy arrow color (Overbought line) |
-| `InpColorSignalSell` | `clrRed` | Sell arrow color (Oversold line) |
+| `InpArrowsClosedOnly` | `true` | Draw arrows strictly on closed bars |
+| `InpSignalArrowLevel` | `92.0` | Anchored level for BOTH Buy & Sell arrows (Top Zone) |
+| `InpColorSignalBuy` | `clrLime` | Buy arrow color (Top Zone, level 92) |
+| `InpColorSignalSell` | `clrRed` | Sell arrow color (Top Zone, level 92) |
+| `InpSignalArrowSize` | `4` | Arrow size (1 to 5, Default 4 = Bold) |
 | `InpAlertOnSignal` | `true` | Specific alert on confirmed cycle signal |
-| `InpShowRVOLText` | `true` | Display RVOL telemetry inside the HUD |
-| `InpShowClouds` | `true` | Enable dynamic cloud shading |
-| `InpShowHUD` | `true` | Enable on-chart telemetry badge |
+| `InpRVOLProrata` | `true` | Dynamic volume prorata based on elapsed bar time |
+| `InpVolMAPeriod` | `21` | Historical benchmark period for average volume |
+| `InpSmoothRVOL` | `2` | Multi-bar rolling smoothing for RVOL |
+| `InpShowRSIMA` | `false` | Moving average over RSI curve |
+| `InpRSIMAPeriod` | `50` | Moving Average period on RSI |
+| `InpRSIMAMethod` | `MODE_SMA` | Moving Average calculation method |
 
 ---
 
 ## 🇫🇷 Français
 
-Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux de Breakout par Cycle Complet**, **Nuages Dynamiques**, **Volume Relatif (RVOL)**, **Télémétrie HUD Adaptative** et **Alertes Sans Repeinte**.
+Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux de Breakout par Cycle Complet**, **Bandeau de Signaux en Zone Haute**, **Nuages Dynamiques**, **Volume Relatif (RVOL)**, **Télémétrie HUD Adaptative** et **Alertes Sans Repeinte**.
 
 ### 🌟 Fonctionnalités Principales
 
 * **🚀 Signaux de Breakout par Cycle Complet (Filtre Anti-Pullback)** :
-  * 🟢 **Signal d'Achat (▲ Flèche Verte ancrée en zone haute (niveau 92))** : Se déclenche **au moment exact où le Surachat (>= 70) est confirmé**, à la condition expresse que le marché provienne d'un **cycle complet en Survente (<= 30)**. Si le RSI quitte le surachat pour revenir à 50 puis repart à 70, c'est un simple pullback : aucun signal n'est envoyé !
-  * 🔴 **Signal de Vente (▼ Flèche Rouge ancrée en zone haute (niveau 92))** : Se déclenche **au moment exact où la Survente (<= 30) est confirmée**, à la condition expresse que le marché provienne d'un **cycle complet en Surachat (>= 70)**.
+  * 🟢 **Signal d'Achat (▲ Flèche Verte en Zone Haute - Niveau 92)** : Se déclenche **au moment exact où le Surachat (>= 70) est confirmé**, à la condition expresse que le marché provienne d'un **cycle complet en Survente (<= 30)**. Les simples rebonds/pullbacks sont totalement filtrés !
+  * 🔴 **Signal de Vente (▼ Flèche Rouge en Zone Haute - Niveau 92)** : Se déclenche **au moment exact où la Survente (<= 30) est confirmée**, à la condition expresse que le marché provienne d'un **cycle complet en Surachat (>= 70)**.
 * **🌍 Moteur Bilingue Natif (FR / EN)** : Détection automatique de la langue de votre terminal MT5 (`TerminalInfoString`). Bascule automatiquement le badge HUD, les étiquettes (`▲ Fort / ▲ Réveil`) et les alertes en français ou en anglais.
 * **☁️ Nuages RSI Dynamiques (Drawing Fill)** :
   * 🟢 **Nuage Haussier** : Expansion visuelle de 50 vers le niveau du RSI.
   * 🔴 **Nuage Baissier** : Compression visuelle de 50 vers le bas du RSI.
-  * ⚪ **Corridor Neutre (45–55)** : Zone grise de fond conçue pour filtrer les faux départs en marché sans tendance (*range*).
+  * ⚪ **Corridor Neutre (45–55)** : Zone grise de fond conçue pour filtrer les faux départs en range.
   * ⚡ **Zones Extrêmes** : Surlignage contrasté du Surachat (> 70) et de la Survente (< 30).
-* **🎨 Courbe Multi-Couleurs Dynamique** : Gradient de 5 couleurs qui change en direct selon l'état de momentum du marché.
 * **📊 Moteur RVOL Intégré (Volume + Momentum)** :
-  * Calcul en direct du Volume Relatif par rapport à une moyenne mobile paramétrable.
-  * Diagnostic textuel en direct : `▲ Fort`, `▲ Réveil`, `▼ Échec`, `▼ Contrac`.
+  * Calcul en direct du Volume Relatif avec option de **prorata temporel (`InpRVOLProrata`)** et vrai lissage glissant sur plusieurs bougies.
 * **🔔 Alertes à la Clôture de Bougie (Anti-Repeinte)** :
-  * Calculé strictement sur la bougie fermée (`rates_total - 2`) pour garantir zéro faux signal.
+  * Calculé strictement sur bougie fermée (`rates_total - 2`) avec déclenchement indépendant des pop-ups et des notifications push.
 
 ---
 
-### 📥 Guide d'Installation (MT5)
+### ⚙️ Paramètres Clés
 
-1. Ouvrez votre terminal **MetaTrader 5**.
-2. Allez dans **Fichier** > **Ouvrir le dossier des données**.
-3. Rendez-vous dans le répertoire `MQL5/Indicators/`.
-4. Copiez le fichier `Paolo_Custom_RSI_Cloud.mq5` dans ce dossier.
-5. Dans MT5, ouvrez le volet **Navigateur** (`Ctrl+N`), faites un clic droit sur **Indicateurs** et cliquez sur **Actualiser**.
-6. Glissez **Paolo Custom RSI Cloud** sur n'importe quel graphique.
+| Paramètre | Défaut | Description |
+| :--- | :--- | :--- |
+| `InpLanguage` | `LANG_AUTO` | Détection automatique, English ou Français |
+| `InpRSIPeriod` | `21` | Période de calcul du RSI |
+| `InpShowSignals` | `true` | Afficher les flèches de signaux Achat / Vente |
+| `InpArrowsClosedOnly` | `true` | Dessiner les flèches uniquement sur bougie fermée |
+| `InpSignalArrowLevel` | `92.0` | Hauteur d'affichage commune des flèches (Zone Haute) |
+| `InpColorSignalBuy` | `clrLime` | Couleur flèche Achat (Zone Haute, niveau 92) |
+| `InpColorSignalSell` | `clrRed` | Couleur flèche Vente (Zone Haute, niveau 92) |
+| `InpSignalArrowSize` | `4` | Épaisseur des flèches (1 à 5, Défaut 4 = Très visible) |
+| `InpAlertOnSignal` | `true` | Alerte spécifique sur déclenchement de signal |
+| `InpRVOLProrata` | `true` | Prorata dynamique du volume selon le temps écoulé |
+| `InpVolMAPeriod` | `21` | Période de référence du volume moyen |
+| `InpSmoothRVOL` | `2` | Nombre de bougies pour le lissage du RVOL |
+| `InpShowRSIMA` | `false` | Moyenne mobile sur le RSI |
+| `InpRSIMAPeriod` | `50` | Période de la moyenne mobile sur RSI |
+| `InpRSIMAMethod` | `MODE_SMA` | Méthode de la moyenne mobile (SMA, EMA, SMMA, LWMA) |
 
 ---
 

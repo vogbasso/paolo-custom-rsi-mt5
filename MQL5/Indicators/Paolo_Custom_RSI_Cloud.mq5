@@ -14,6 +14,8 @@
 #property indicator_buffers 17
 #property indicator_plots   10
 
+#include <MovingAverages.mqh>
+
 //--- Plot 1 : Nuage Zone Neutre (45 à 55 en fond)
 #property indicator_label1  "Cloud Neutral (45-55)"
 #property indicator_type1   DRAW_FILLING
@@ -94,6 +96,7 @@ input int                InpWidthRSILine     = 3;           // Épaisseur Ligne 
 
 input group "=== 2. Stratégie Signaux & Flèches / Signals & Arrows ==="
 input bool               InpShowSignals      = true;        // [✔] Afficher Signaux (Survente->Surachat) ?
+input bool               InpArrowsClosedOnly = true;        // [✔] Flèches uniquement sur bougie fermée
 input color              InpColorSignalBuy   = clrLime;     // Couleur Signal Achat (Zone Haute)
 input color              InpColorSignalSell  = clrRed;      // Couleur Signal Vente (Zone Haute)
 input int                InpArrowCodeBuy     = 233;         // Code Flèche Achat (Wingdings 233 = ▲)
@@ -104,6 +107,7 @@ input bool               InpAlertOnSignal    = true;        // [✔] Alerte Sono
 
 input group "=== 3. Aperçu Volume & RVOL / Volume Telemetry ==="
 input bool               InpShowRVOLText     = true;        // [✔] Afficher Vol & RVOL dans le Badge ?
+input bool               InpRVOLProrata      = true;        // [✔] RVOL au prorata du temps écoulé
 input int                InpVolMAPeriod      = 21;          // Période de référence RVOL / Lookback
 input int                InpSmoothRVOL       = 2;           // Lissage RVOL / RVOL Smoothing
 input bool               InpShowRVOLCurve    = true;        // [✔] Afficher courbe RVOL / Draw Curve ?
@@ -112,7 +116,7 @@ input int                InpWidthRVOLCurve   = 1;           // Épaisseur courbe
 
 input group "=== 4. Moyenne Mobile sur le RSI / RSI Moving Average ==="
 input bool               InpShowRSIMA        = false;       // [ ] Afficher MM sur RSI / Show RSI MA ?
-input int                InpRSIMAPeriod      = 5120;        // Période de la MM / MA Period
+input int                InpRSIMAPeriod      = 50;          // Période de la MM (Défaut 50)
 input ENUM_MA_METHOD     InpRSIMAMethod      = MODE_SMA;    // Méthode de la MM / MA Method
 input color              InpColorRSIMA       = clrYellow;   // Couleur de la MM / MA Color
 
@@ -171,11 +175,12 @@ double BufferBuySignal[];
 double BufferSellSignal[];
 double BufferState[];
 
-int    h_rsi;
-bool   isFrench = false;
-string objHudBG   = "Paolo_RSI_HUD_BG";
-string objHudTXT1 = "Paolo_RSI_HUD_T1";
-string objHudTXT2 = "Paolo_RSI_HUD_T2";
+int      h_rsi;
+bool     isFrench = false;
+bool     firstRun = true;
+string   objHudBG   = "Paolo_RSI_HUD_BG";
+string   objHudTXT1 = "Paolo_RSI_HUD_T1";
+string   objHudTXT2 = "Paolo_RSI_HUD_T2";
 datetime lastAlertTime = 0;
 datetime lastSignalAlertTime = 0;
 
@@ -194,6 +199,21 @@ void InitLanguage()
       else
          isFrench = false;
    }
+}
+
+//+------------------------------------------------------------------+
+double RVOLAt(int idx, const long &t_vol[], int total)
+{
+   if(idx < 0 || idx >= total) return 1.0;
+   int count = 0;
+   double sumVol = 0.0;
+   for(int v = 1; v <= InpVolMAPeriod && (idx - v) >= 0; v++)
+   {
+      sumVol += (double)t_vol[idx - v];
+      count++;
+   }
+   double avg = (count > 0) ? (sumVol / (double)count) : (double)t_vol[idx];
+   return (avg > 0.0) ? ((double)t_vol[idx] / avg) : 1.0;
 }
 
 //+------------------------------------------------------------------+
@@ -222,14 +242,23 @@ int OnInit()
 
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 0, InpColorCloudNeut);
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 1, InpColorCloudNeut);
+   PlotIndexSetDouble(0,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
    PlotIndexSetInteger(1, PLOT_LINE_COLOR, 0, InpColorCloudBull);
    PlotIndexSetInteger(1, PLOT_LINE_COLOR, 1, InpColorCloudBull);
+   PlotIndexSetDouble(1,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
    PlotIndexSetInteger(2, PLOT_LINE_COLOR, 0, InpColorCloudBear);
    PlotIndexSetInteger(2, PLOT_LINE_COLOR, 1, InpColorCloudBear);
+   PlotIndexSetDouble(2,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
    PlotIndexSetInteger(3, PLOT_LINE_COLOR, 0, InpColorCloudOB);
    PlotIndexSetInteger(3, PLOT_LINE_COLOR, 1, InpColorCloudOB);
+   PlotIndexSetDouble(3,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
    PlotIndexSetInteger(4, PLOT_LINE_COLOR, 0, InpColorCloudOS);
    PlotIndexSetInteger(4, PLOT_LINE_COLOR, 1, InpColorCloudOS);
+   PlotIndexSetDouble(4,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
    PlotIndexSetInteger(5, PLOT_COLOR_INDEXES, 5);
    PlotIndexSetInteger(5, PLOT_LINE_COLOR, 0, InpColorLineOB);
@@ -238,6 +267,7 @@ int OnInit()
    PlotIndexSetInteger(5, PLOT_LINE_COLOR, 3, InpColorLineBear);
    PlotIndexSetInteger(5, PLOT_LINE_COLOR, 4, InpColorLineOS);
    PlotIndexSetInteger(5, PLOT_LINE_WIDTH, InpWidthRSILine);
+   PlotIndexSetDouble(5,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
    PlotIndexSetInteger(6, PLOT_DRAW_TYPE, InpShowRSIMA ? DRAW_LINE : DRAW_NONE);
    PlotIndexSetInteger(6, PLOT_LINE_COLOR, InpColorRSIMA);
@@ -251,7 +281,6 @@ int OnInit()
    PlotIndexSetInteger(7, PLOT_LINE_WIDTH, InpWidthRVOLCurve);
    PlotIndexSetDouble(7,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
-   // Flèches bien visibles en taille 4
    PlotIndexSetInteger(8, PLOT_DRAW_TYPE, InpShowSignals ? DRAW_ARROW : DRAW_NONE);
    PlotIndexSetInteger(8, PLOT_ARROW, InpArrowCodeBuy);
    PlotIndexSetInteger(8, PLOT_LINE_COLOR, InpColorSignalBuy);
@@ -263,6 +292,11 @@ int OnInit()
    PlotIndexSetInteger(9, PLOT_LINE_COLOR, InpColorSignalSell);
    PlotIndexSetInteger(9, PLOT_LINE_WIDTH, InpSignalArrowSize);
    PlotIndexSetDouble(9,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
+   for(int p = 0; p < 10; p++)
+   {
+      PlotIndexSetInteger(p, PLOT_DRAW_BEGIN, InpRSIPeriod);
+   }
 
    IndicatorSetInteger(INDICATOR_LEVELS, 5);
    IndicatorSetDouble(INDICATOR_LEVELVALUE, 0, InpLevelOversold);
@@ -404,14 +438,51 @@ int OnCalculate(const int rates_total,
    if(rates_total < InpRSIPeriod + 5)
       return 0;
 
+   if(BarsCalculated(h_rsi) < rates_total)
+      return 0;
+
    int copied = CopyBuffer(h_rsi, 0, 0, rates_total, RSIBuffer);
    if(copied <= 0)
       return 0;
+
+   int firstValid = InpRSIPeriod;
+
+   if(firstRun)
+   {
+      if(rates_total > 2)
+      {
+         lastAlertTime       = time[rates_total - 2];
+         lastSignalAlertTime = time[rates_total - 2];
+      }
+      firstRun = false;
+   }
 
    int start = (prev_calculated == 0) ? 0 : prev_calculated - 1;
 
    for(int i = start; i < rates_total; i++)
    {
+      if(i < firstValid)
+      {
+         BufferNeutTop[i]    = EMPTY_VALUE;
+         BufferNeutBot[i]    = EMPTY_VALUE;
+         BufferBullRSI[i]    = EMPTY_VALUE;
+         BufferBullMid[i]    = EMPTY_VALUE;
+         BufferBearMid[i]    = EMPTY_VALUE;
+         BufferBearRSI[i]    = EMPTY_VALUE;
+         BufferOB_RSI[i]     = EMPTY_VALUE;
+         BufferOB_Level[i]   = EMPTY_VALUE;
+         BufferOS_Level[i]   = EMPTY_VALUE;
+         BufferOS_RSI[i]     = EMPTY_VALUE;
+         RSIBuffer[i]        = EMPTY_VALUE;
+         BufferBuySignal[i]  = EMPTY_VALUE;
+         BufferSellSignal[i] = EMPTY_VALUE;
+         BufferRSIMA[i]      = EMPTY_VALUE;
+         BufferRVOLCurve[i]  = EMPTY_VALUE;
+         ColorBuffer[i]      = 2;
+         BufferState[i]      = 0.0;
+         continue;
+      }
+
       double rsi = RSIBuffer[i];
 
       if(InpShowClouds)
@@ -489,7 +560,7 @@ int OnCalculate(const int rates_total,
          ColorBuffer[i] = 3;
 
       // ==============================================================
-      // FLÈCHES BIEN VISIBLES AU NIVEAU HAUT (Ex: 92.0)
+      // FLÈCHES HAUTES (92) SUR CYCLE COMPLET (SURVENTE -> SURACHAT)
       // ==============================================================
       BufferBuySignal[i]  = EMPTY_VALUE;
       BufferSellSignal[i] = EMPTY_VALUE;
@@ -499,64 +570,79 @@ int OnCalculate(const int rates_total,
 
       if(rsi <= InpLevelOversold)
       {
-         // Venait du Surachat (State 2) -> Signal de Vente Confirmé dans la zone haute !
          if(prevState == 2 && InpShowSignals)
          {
-            BufferSellSignal[i] = InpSignalArrowLevel; // Affiché au niveau 92 tout en haut
+            if(!InpArrowsClosedOnly || i < rates_total - 1)
+               BufferSellSignal[i] = InpSignalArrowLevel;
          }
-         currState = 1; // Enregistre l'état Survente
+         currState = 1;
       }
       else if(rsi >= InpLevelOverbought)
       {
-         // Venait de la Survente (State 1) -> Signal d'Achat Confirmé dans la zone haute !
          if(prevState == 1 && InpShowSignals)
          {
-            BufferBuySignal[i] = InpSignalArrowLevel; // Affiché au niveau 92 tout en haut
+            if(!InpArrowsClosedOnly || i < rates_total - 1)
+               BufferBuySignal[i] = InpSignalArrowLevel;
          }
-         currState = 2; // Enregistre l'état Surachat
+         currState = 2;
       }
 
       BufferState[i] = (double)currState;
    }
 
-   // 2. Moyenne Mobile sur RSI
+   // 3. Moyenne Mobile sur RSI
    if(InpShowRSIMA)
    {
-      int maStart = MathMax(start, InpRSIPeriod + InpRSIMAPeriod);
-      for(int i = maStart; i < rates_total; i++)
+      switch(InpRSIMAMethod)
       {
-         double sum = 0.0;
-         for(int k = 0; k < InpRSIMAPeriod; k++) sum += RSIBuffer[i - k];
-         BufferRSIMA[i] = sum / InpRSIMAPeriod;
+         case MODE_EMA:
+            ExponentialMAOnBuffer(rates_total, prev_calculated, InpRSIPeriod, InpRSIMAPeriod, RSIBuffer, BufferRSIMA);
+            break;
+         case MODE_SMMA:
+            SmoothedMAOnBuffer(rates_total, prev_calculated, InpRSIPeriod, InpRSIMAPeriod, RSIBuffer, BufferRSIMA);
+            break;
+         case MODE_LWMA:
+            LinearWeightedMAOnBuffer(rates_total, prev_calculated, InpRSIPeriod, InpRSIMAPeriod, RSIBuffer, BufferRSIMA);
+            break;
+         case MODE_SMA:
+         default:
+            SimpleMAOnBuffer(rates_total, prev_calculated, InpRSIPeriod, InpRSIMAPeriod, RSIBuffer, BufferRSIMA);
+            break;
       }
+
+      int maLimit = InpRSIPeriod + InpRSIMAPeriod - 1;
+      for(int k = 0; k < maLimit && k < rates_total; k++)
+         BufferRSIMA[k] = EMPTY_VALUE;
    }
    else
    {
-      for(int i = start; i < rates_total; i++) BufferRSIMA[i] = EMPTY_VALUE;
+      for(int i = start; i < rates_total; i++)
+         BufferRSIMA[i] = EMPTY_VALUE;
    }
 
-   // 3. Courbe RVOL
+   // 5. Courbe RVOL avec vrai lissage
    if(InpShowRVOLCurve)
    {
-      int rvolStart = MathMax(start, InpVolMAPeriod + 1);
+      int rvolStart = MathMax(firstValid, InpVolMAPeriod + 1);
       if(prev_calculated == 0)
       {
          for(int c = 0; c < rvolStart && c < rates_total; c++)
             BufferRVOLCurve[c] = EMPTY_VALUE;
       }
 
-      for(int i = rvolStart; i < rates_total; i++)
-      {
-         int count = 0;
-         double sumVol = 0.0;
-         for(int v = 1; v <= InpVolMAPeriod && (i - v) >= 0; v++)
-         {
-            sumVol += (double)tick_volume[i - v];
-            count++;
-         }
-         double avgVol_i = (count > 0) ? (sumVol / (double)count) : (double)tick_volume[i];
-         double rvol_i   = (avgVol_i > 0.0) ? ((double)tick_volume[i] / avgVol_i) : 1.0;
+      int rvolLoopStart = MathMax(start, rvolStart);
+      int smooth = MathMax(1, InpSmoothRVOL);
 
+      for(int i = rvolLoopStart; i < rates_total; i++)
+      {
+         double sumR = 0.0;
+         int rCount = 0;
+         for(int s = 0; s < smooth && (i - s) >= 0; s++)
+         {
+            sumR += RVOLAt(i - s, tick_volume, rates_total);
+            rCount++;
+         }
+         double rvol_i = (rCount > 0) ? (sumR / (double)rCount) : 1.0;
          double curveVal = rvol_i * InpLevelMid;
          if(curveVal > 100.0) curveVal = 100.0;
          if(curveVal < 0.0)   curveVal = 0.0;
@@ -570,9 +656,18 @@ int OnCalculate(const int rates_total,
          BufferRVOLCurve[i] = EMPTY_VALUE;
    }
 
-   // 4. Calcul RVOL
+   // 4. Calcul RVOL avec Prorata
    double currentRSI = RSIBuffer[rates_total - 1];
    long   currentVol = tick_volume[rates_total - 1];
+
+   double currentVolAdj = (double)currentVol;
+   if(InpRVOLProrata)
+   {
+      double elapsed = (double)(TimeCurrent() - time[rates_total - 1]);
+      double barSec  = (double)PeriodSeconds(_Period);
+      double frac    = MathMax(0.05, MathMin(1.0, elapsed / barSec));
+      currentVolAdj  = (double)currentVol / frac;
+   }
 
    int c1 = 0; double sV1 = 0.0;
    for(int v = 1; v <= InpVolMAPeriod && (rates_total - 1 - v) >= 0; v++)
@@ -580,29 +675,29 @@ int OnCalculate(const int rates_total,
       sV1 += (double)tick_volume[rates_total - 1 - v];
       c1++;
    }
-   double avgVol1 = (c1 > 0) ? (sV1 / (double)c1) : (double)currentVol;
-   double rvolRaw1 = (avgVol1 > 0.0) ? ((double)currentVol / avgVol1) : 1.0;
+   double avgVol1 = (c1 > 0) ? (sV1 / (double)c1) : currentVolAdj;
+   double rvolRaw1 = (avgVol1 > 0.0) ? (currentVolAdj / avgVol1) : 1.0;
 
-   int c2 = 0; double sV2 = 0.0;
-   for(int v = 1; v <= InpVolMAPeriod && (rates_total - 2 - v) >= 0; v++)
-   {
-      sV2 += (double)tick_volume[rates_total - 2 - v];
-      c2++;
-   }
-   double avgVol2 = (c2 > 0) ? (sV2 / (double)c2) : (double)tick_volume[rates_total - 2];
-   double rvolRaw2 = (avgVol2 > 0.0) ? ((double)tick_volume[rates_total - 2] / avgVol2) : 1.0;
+   // 5. Lissage du RVOL live et de la bougie fermée précédente (rates_total - 2)
+   int smooth = MathMax(1, InpSmoothRVOL);
 
-   double liveRVOL = rvolRaw1;
-   double prevRVOL = rvolRaw2;
-   if(InpSmoothRVOL > 1)
+   double sumLive = rvolRaw1;
+   int countLive = 1;
+   for(int s = 1; s < smooth && (rates_total - 1 - s) >= 0; s++)
    {
-      liveRVOL = (rvolRaw1 + rvolRaw2) / 2.0;
-      int c3 = 0; double sV3 = 0.0;
-      for(int v = 1; v <= InpVolMAPeriod && (rates_total - 3 - v) >= 0; v++) { sV3 += (double)tick_volume[rates_total - 3 - v]; c3++; }
-      double avgVol3 = (c3 > 0) ? (sV3 / (double)c3) : (double)tick_volume[rates_total - 3];
-      double rvolRaw3 = (avgVol3 > 0.0) ? ((double)tick_volume[rates_total - 3] / avgVol3) : 1.0;
-      prevRVOL = (rvolRaw2 + rvolRaw3) / 2.0;
+      sumLive += RVOLAt(rates_total - 1 - s, tick_volume, rates_total);
+      countLive++;
    }
+   double liveRVOL = sumLive / (double)countLive;
+
+   double sumPrev = 0.0;
+   int countPrev = 0;
+   for(int s = 0; s < smooth && (rates_total - 2 - s) >= 0; s++)
+   {
+      sumPrev += RVOLAt(rates_total - 2 - s, tick_volume, rates_total);
+      countPrev++;
+   }
+   double prevRVOL = (countPrev > 0) ? (sumPrev / (double)countPrev) : 1.0;
 
    double rvolDiffPct = (prevRVOL > 0.0) ? (((liveRVOL - prevRVOL) / prevRVOL) * 100.0) : 0.0;
    int    diffInt     = (int)MathRound(rvolDiffPct);
@@ -622,7 +717,7 @@ int OnCalculate(const int rates_total,
                                    : ((liveRVOL >= 1.0) ? "▼ Failure" : "▼ Contrac");
    }
 
-   // 5. Textes HUD
+   // 5. Textes HUD (Formatage volume %I64d)
    string block1 = "";
    string block2 = "";
    color  uniformColor = clrSilver;
@@ -638,7 +733,7 @@ int OnCalculate(const int rates_total,
       bgColor      = C'10,38,15';
       borderColor  = clrLimeGreen;
       string obTag = isFrench ? "⚡ SURACHAT" : "⚡ OVERBOUGHT";
-      block1       = StringFormat("%s : %.2f  |  Vol: %d (%s: %.0f)  |", obTag, currentRSI, currentVol, labelAvg, avgVol1);
+      block1       = StringFormat("%s : %.2f  |  Vol: %I64d (%s: %.0f)  |", obTag, currentRSI, currentVol, labelAvg, avgVol1);
    }
    else if(currentRSI <= InpLevelOversold)
    {
@@ -646,7 +741,7 @@ int OnCalculate(const int rates_total,
       bgColor      = C'42,10,14';
       borderColor  = clrCrimson;
       string osTag = isFrench ? "⚡ SURVENTE" : "⚡ OVERSOLD";
-      block1       = StringFormat("%s : %.2f  |  Vol: %d (%s: %.0f)  |", osTag, currentRSI, currentVol, labelAvg, avgVol1);
+      block1       = StringFormat("%s : %.2f  |  Vol: %I64d (%s: %.0f)  |", osTag, currentRSI, currentVol, labelAvg, avgVol1);
    }
    else
    {
@@ -658,7 +753,7 @@ int OnCalculate(const int rates_total,
 
          bgColor     = C'18,18,24';
          borderColor = clrDimGray;
-         block1      = StringFormat("RSI (%d) : %.2f  |  Vol: %d (%s: %.0f)  |", InpRSIPeriod, currentRSI, currentVol, labelAvg, avgVol1);
+         block1      = StringFormat("RSI (%d) : %.2f  |  Vol: %I64d (%s: %.0f)  |", InpRSIPeriod, currentRSI, currentVol, labelAvg, avgVol1);
       }
    }
 
@@ -670,56 +765,71 @@ int OnCalculate(const int rates_total,
 
    DrawHUD(block1, block2, uniformColor, bgColor, borderColor);
 
-   // 6. Alertes sur Bougie Fermée (Anti-Repeinte)
+   // 6, 7 & 8. Alertes sur Bougie Fermée (Anti-Doublon, Anti-Charge, Push Indépendant)
    if(rates_total > 2)
    {
       int lastClosedBar = rates_total - 2;
       datetime barTime = time[lastClosedBar];
 
-      if(InpAlertOnSignal && barTime != lastSignalAlertTime)
+      // A. Alertes Signaux de Cycle Complet
+      if(barTime != lastSignalAlertTime)
       {
+         bool signalFired = false;
+         string signalMsg = "";
+
          if(BufferBuySignal[lastClosedBar] != EMPTY_VALUE)
          {
-            lastSignalAlertTime = barTime;
-            string signalMsg = isFrench
+            signalFired = true;
+            signalMsg = isFrench
                ? StringFormat("🚀 SIGNAL ACHAT CONFIRMÉ - %s [%s] : Le RSI entre en Surachat (%.2f >= %.0f) après un cycle complet depuis la Survente !", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOverbought)
                : StringFormat("🚀 BUY BREAKOUT SIGNAL - %s [%s] : RSI entered Overbought (%.2f >= %.0f) after a full cycle from Oversold!", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOverbought);
-            Alert(signalMsg);
-            if(InpEnablePush) SendNotification(signalMsg);
          }
          else if(BufferSellSignal[lastClosedBar] != EMPTY_VALUE)
          {
-            lastSignalAlertTime = barTime;
-            string signalMsg = isFrench
+            signalFired = true;
+            signalMsg = isFrench
                ? StringFormat("🔻 SIGNAL VENTE CONFIRMÉ - %s [%s] : Le RSI entre en Survente (%.2f <= %.0f) après un cycle complet depuis le Surachat !", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOversold)
                : StringFormat("🔻 SELL BREAKDOWN SIGNAL - %s [%s] : RSI entered Oversold (%.2f <= %.0f) after a full cycle from Overbought!", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOversold);
-            Alert(signalMsg);
-            if(InpEnablePush) SendNotification(signalMsg);
+         }
+
+         if(signalFired)
+         {
+            lastSignalAlertTime = barTime;
+            lastAlertTime       = barTime;
+
+            if(InpAlertOnSignal) Alert(signalMsg);
+            if(InpEnablePush)    SendNotification(signalMsg);
          }
       }
 
-      if(InpEnableAlerts && barTime != lastAlertTime)
+      // B. Alertes Niveaux Extrêmes Standard
+      if(barTime != lastAlertTime)
       {
          double closedRSI = RSIBuffer[lastClosedBar];
          double prevRSI   = RSIBuffer[rates_total - 3];
+         bool   zoneFired = false;
+         string alertMsg  = "";
 
          if(prevRSI < InpLevelOverbought && closedRSI >= InpLevelOverbought)
          {
-            lastAlertTime = barTime;
-            string alertMsg = isFrench 
+            zoneFired = true;
+            alertMsg  = isFrench 
                ? StringFormat("%s [%s] - RSI (%d) EN SURACHAT (> %.0f) : %.2f", _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOverbought, closedRSI)
                : StringFormat("%s [%s] - RSI (%d) OVERBOUGHT (> %.0f) : %.2f", _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOverbought, closedRSI);
-            Alert(alertMsg);
-            if(InpEnablePush) SendNotification(alertMsg);
          }
          else if(prevRSI > InpLevelOversold && closedRSI <= InpLevelOversold)
          {
-            lastAlertTime = barTime;
-            string alertMsg = isFrench
+            zoneFired = true;
+            alertMsg  = isFrench
                ? StringFormat("%s [%s] - RSI (%d) EN SURVENTE (< %.0f) : %.2f", _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOversold, closedRSI)
                : StringFormat("%s [%s] - RSI (%d) OVERSOLD (< %.0f) : %.2f", _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOversold, closedRSI);
-            Alert(alertMsg);
-            if(InpEnablePush) SendNotification(alertMsg);
+         }
+
+         if(zoneFired)
+         {
+            lastAlertTime = barTime;
+            if(InpEnableAlerts) Alert(alertMsg);
+            if(InpEnablePush)   SendNotification(alertMsg);
          }
       }
    }
