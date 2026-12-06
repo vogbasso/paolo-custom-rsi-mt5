@@ -11,8 +11,8 @@
 #property indicator_minimum 0.0
 #property indicator_maximum 100.0
 
-#property indicator_buffers 14
-#property indicator_plots   8
+#property indicator_buffers 17
+#property indicator_plots   10
 
 //--- Plot 1 : Nuage Zone Neutre (45 à 55 en fond)
 #property indicator_label1  "Cloud Neutral (45-55)"
@@ -59,6 +59,18 @@
 #property indicator_width8  1
 #property indicator_color8  clrAqua
 
+//--- Plot 9 : Flèche Signal Achat (Cycle Survente -> Surachat Confirmé)
+#property indicator_label9  "Buy Breakout Arrow (OS -> OB)"
+#property indicator_type9   DRAW_ARROW
+#property indicator_color9  clrLime
+#property indicator_width9  3
+
+//--- Plot 10 : Flèche Signal Vente (Cycle Surachat -> Survente Confirmée)
+#property indicator_label10 "Sell Breakdown Arrow (OB -> OS)"
+#property indicator_type10  DRAW_ARROW
+#property indicator_color10 clrRed
+#property indicator_width10 3
+
 //+------------------------------------------------------------------+
 //| Énumération des Langues                                          |
 //+------------------------------------------------------------------+
@@ -70,7 +82,7 @@ enum ENUM_APP_LANG
 };
 
 //+------------------------------------------------------------------+
-//| Paramètres d'Entrée (100% PERSONNALISABLES)                      |
+//| Paramètres d'Entrée                                              |
 //+------------------------------------------------------------------+
 input group "=== 0. Language / Langue ==="
 input ENUM_APP_LANG      InpLanguage         = LANG_AUTO;   // Language / Langue (Auto/EN/FR)
@@ -80,28 +92,37 @@ input int                InpRSIPeriod        = 21;          // Période RSI / RS
 input ENUM_APPLIED_PRICE InpRSIAppliedPrice  = PRICE_CLOSE; // Prix appliqué / Applied Price
 input int                InpWidthRSILine     = 3;           // Épaisseur Ligne RSI / Line Width
 
-input group "=== 2. Aperçu Volume & RVOL / Volume Telemetry ==="
+input group "=== 2. Stratégie Signaux Cycle Complet / Full-Cycle Signals ==="
+input bool               InpShowSignals      = true;        // [✔] Afficher Signaux (Survente->Surachat) ?
+input color              InpColorSignalBuy   = clrLime;     // Couleur Signal Achat (OB Confirmé)
+input color              InpColorSignalSell  = clrRed;      // Couleur Signal Vente (OS Confirmé)
+input int                InpArrowCodeBuy     = 233;         // Code Flèche Achat (Wingdings 233 = ▲)
+input int                InpArrowCodeSell    = 234;         // Code Flèche Vente (Wingdings 234 = ▼)
+input int                InpSignalArrowSize  = 3;           // Taille des Flèches / Arrow Size
+input bool               InpAlertOnSignal    = true;        // [✔] Alerte Sonore & Pop-up sur Signal ?
+
+input group "=== 3. Aperçu Volume & RVOL / Volume Telemetry ==="
 input bool               InpShowRVOLText     = true;        // [✔] Afficher Vol & RVOL dans le Badge ?
 input int                InpVolMAPeriod      = 21;          // Période de référence RVOL / Lookback
 input int                InpSmoothRVOL       = 2;           // Lissage RVOL / RVOL Smoothing
-input bool               InpShowRVOLCurve    = true;        // [✔] Afficher la courbe RVOL / Draw Curve ?
+input bool               InpShowRVOLCurve    = true;        // [✔] Afficher courbe RVOL / Draw Curve ?
 input color              InpColorRVOLCurve   = clrAqua;     // Couleur courbe RVOL / Curve Color
 input int                InpWidthRVOLCurve   = 1;           // Épaisseur courbe RVOL / Curve Width
 
-input group "=== 3. Moyenne Mobile sur le RSI / RSI Moving Average ==="
+input group "=== 4. Moyenne Mobile sur le RSI / RSI Moving Average ==="
 input bool               InpShowRSIMA        = false;       // [ ] Afficher MM sur RSI / Show RSI MA ?
 input int                InpRSIMAPeriod      = 5120;        // Période de la MM / MA Period
 input ENUM_MA_METHOD     InpRSIMAMethod      = MODE_SMA;    // Méthode de la MM / MA Method
 input color              InpColorRSIMA       = clrYellow;   // Couleur de la MM / MA Color
 
-input group "=== 4. Niveaux Personnalisables / Custom Levels ==="
+input group "=== 5. Niveaux Personnalisables / Custom Levels ==="
 input double             InpLevelOverbought  = 70.0;        // Surachat / Overbought (> 70)
 input double             InpLevelNeutralHigh = 55.0;        // Neutre Haut / Neutral High
 input double             InpLevelMid         = 50.0;        // Médian / Midline (50)
 input double             InpLevelNeutralLow  = 45.0;        // Neutre Bas / Neutral Low
 input double             InpLevelOversold    = 30.0;        // Survente / Oversold (< 30)
 
-input group "=== 5. Badge HUD ==="
+input group "=== 6. Badge HUD ==="
 input bool               InpShowHUD          = true;        // [✔] Afficher le Badge HUD ?
 input bool               InpHUDOnMainChart   = false;       // Afficher sur le Graphique Principal ?
 input ENUM_BASE_CORNER   InpHUDCorner        = CORNER_LEFT_UPPER; // Coin d'affichage / Corner
@@ -109,11 +130,11 @@ input int                InpHUDSize          = 10;          // Taille de police 
 input int                InpHUDWidth         = 660;         // Largeur minimale HUD / Min Width
 input bool               InpHUDOnlyExtreme   = false;       // Uniquement en Surachat / Survente ?
 
-input group "=== 6. Alertes / Alerts ==="
+input group "=== 7. Alertes de Zone / Zone Alerts ==="
 input bool               InpEnableAlerts     = true;        // Alertes Pop-up sonores / Pop-up Alerts
 input bool               InpEnablePush       = false;       // Notifications Push mobile / Push Alerts
 
-input group "=== 7. Couleurs des Nuages / Cloud Colors ==="
+input group "=== 8. Couleurs des Nuages / Cloud Colors ==="
 input bool               InpShowClouds       = true;        // Afficher les nuages / Show Clouds ?
 input color              InpColorCloudBull   = C'18,55,25'; // Nuage Hausse / Bullish Cloud
 input color              InpColorCloudBear   = C'60,18,22'; // Nuage Baisse / Bearish Cloud
@@ -121,7 +142,7 @@ input color              InpColorCloudOB     = clrLimeGreen;// Nuage Surachat / 
 input color              InpColorCloudOS     = clrCrimson;  // Nuage Survente / Oversold
 input color              InpColorCloudNeut   = C'32,32,38'; // Nuage Neutre / Neutral Corridor
 
-input group "=== 8. Couleurs de la Ligne / Line Colors ==="
+input group "=== 9. Couleurs de la Ligne / Line Colors ==="
 input color              InpColorLineOB      = clrLimeGreen;     // Ligne Surachat / Overbought
 input color              InpColorLineBull    = clrMediumSeaGreen;// Ligne Hausse / Bullish
 input color              InpColorLineNeut    = clrSilver;        // Ligne Neutre / Neutral
@@ -145,6 +166,9 @@ double RSIBuffer[];
 double ColorBuffer[];
 double BufferRSIMA[];
 double BufferRVOLCurve[];
+double BufferBuySignal[];
+double BufferSellSignal[];
+double BufferState[]; // 0: Neutre/Inconnu, 1: Vient de Survente (Chasse Surachat), 2: Vient de Surachat (Chasse Survente)
 
 int    h_rsi;
 bool   isFrench = false;
@@ -152,9 +176,8 @@ string objHudBG   = "Paolo_RSI_HUD_BG";
 string objHudTXT1 = "Paolo_RSI_HUD_T1";
 string objHudTXT2 = "Paolo_RSI_HUD_T2";
 datetime lastAlertTime = 0;
+datetime lastSignalAlertTime = 0;
 
-//+------------------------------------------------------------------+
-//| Détection de la Langue                                           |
 //+------------------------------------------------------------------+
 void InitLanguage()
 {
@@ -162,7 +185,7 @@ void InitLanguage()
       isFrench = true;
    else if(InpLanguage == LANG_EN)
       isFrench = false;
-   else // LANG_AUTO
+   else
    {
       string lang = TerminalInfoString(TERMINAL_LANGUAGE);
       if(StringFind(lang, "French") >= 0 || StringFind(lang, "Français") >= 0 || StringFind(lang, "french") >= 0)
@@ -192,6 +215,9 @@ int OnInit()
    SetIndexBuffer(11, ColorBuffer,       INDICATOR_COLOR_INDEX);
    SetIndexBuffer(12, BufferRSIMA,       INDICATOR_DATA);
    SetIndexBuffer(13, BufferRVOLCurve,   INDICATOR_DATA);
+   SetIndexBuffer(14, BufferBuySignal,   INDICATOR_DATA);
+   SetIndexBuffer(15, BufferSellSignal,  INDICATOR_DATA);
+   SetIndexBuffer(16, BufferState,       INDICATOR_CALCULATIONS);
 
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 0, InpColorCloudNeut);
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 1, InpColorCloudNeut);
@@ -223,6 +249,19 @@ int OnInit()
    PlotIndexSetInteger(7, PLOT_LINE_STYLE, STYLE_SOLID);
    PlotIndexSetInteger(7, PLOT_LINE_WIDTH, InpWidthRVOLCurve);
    PlotIndexSetDouble(7,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
+   // Flèches de Signaux
+   PlotIndexSetInteger(8, PLOT_DRAW_TYPE, InpShowSignals ? DRAW_ARROW : DRAW_NONE);
+   PlotIndexSetInteger(8, PLOT_ARROW, InpArrowCodeBuy);
+   PlotIndexSetInteger(8, PLOT_LINE_COLOR, InpColorSignalBuy);
+   PlotIndexSetInteger(8, PLOT_LINE_WIDTH, InpSignalArrowSize);
+   PlotIndexSetDouble(8,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
+   PlotIndexSetInteger(9, PLOT_DRAW_TYPE, InpShowSignals ? DRAW_ARROW : DRAW_NONE);
+   PlotIndexSetInteger(9, PLOT_ARROW, InpArrowCodeSell);
+   PlotIndexSetInteger(9, PLOT_LINE_COLOR, InpColorSignalSell);
+   PlotIndexSetInteger(9, PLOT_LINE_WIDTH, InpSignalArrowSize);
+   PlotIndexSetDouble(9,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
    IndicatorSetInteger(INDICATOR_LEVELS, 5);
    IndicatorSetDouble(INDICATOR_LEVELVALUE, 0, InpLevelOversold);
@@ -266,8 +305,6 @@ void OnDeinit(const int reason)
    ObjectDelete(0, objHudTXT2);
 }
 
-//+------------------------------------------------------------------+
-//| Affichage du Badge HUD sans chevauchement                        |
 //+------------------------------------------------------------------+
 void DrawHUD(string block1, string block2, color textColor, color bgColor, color borderColor)
 {
@@ -449,6 +486,36 @@ int OnCalculate(const int rates_total,
          ColorBuffer[i] = 1;
       else
          ColorBuffer[i] = 3;
+
+      // ==============================================================
+      // MACHINE D'ÉTAT : STRATÉGIE CYCLE COMPLET (SURVENTE -> SURACHAT)
+      // ==============================================================
+      BufferBuySignal[i]  = EMPTY_VALUE;
+      BufferSellSignal[i] = EMPTY_VALUE;
+
+      int prevState = (i > 0) ? (int)BufferState[i - 1] : 0;
+      int currState = prevState;
+
+      if(rsi <= InpLevelOversold)
+      {
+         // Si le marché venait d'un cycle en Surachat (State 2) -> Signal de Vente Confirmé !
+         if(prevState == 2 && InpShowSignals)
+         {
+            BufferSellSignal[i] = InpLevelOversold; // Flèche positionnée sur la ligne 30
+         }
+         currState = 1; // Désormais en Survente (prêt pour chasser un Surachat)
+      }
+      else if(rsi >= InpLevelOverbought)
+      {
+         // Si le marché venait d'un cycle en Survente (State 1) -> Signal d'Achat Confirmé !
+         if(prevState == 1 && InpShowSignals)
+         {
+            BufferBuySignal[i] = InpLevelOverbought; // Flèche positionnée sur la ligne 70
+         }
+         currState = 2; // Désormais en Surachat (prêt pour chasser une Survente)
+      }
+
+      BufferState[i] = (double)currState;
    }
 
    // 2. Moyenne Mobile sur RSI
@@ -541,7 +608,6 @@ int OnCalculate(const int rates_total,
    string signStr     = (diffInt > 0) ? "+" : "";
    string pctStr      = signStr + IntegerToString(diffInt) + "%";
 
-   // Libellés d'état localisés (FR / EN)
    bool isLiveProgression = (liveRVOL >= prevRVOL);
    string statusTag = "";
    if(isFrench)
@@ -555,7 +621,7 @@ int OnCalculate(const int rates_total,
                                    : ((liveRVOL >= 1.0) ? "▼ Failure" : "▼ Contrac");
    }
 
-   // 5. Textes HUD localisés (FR / EN)
+   // 5. Textes HUD
    string block1 = "";
    string block2 = "";
    color  uniformColor = clrSilver;
@@ -603,15 +669,41 @@ int OnCalculate(const int rates_total,
 
    DrawHUD(block1, block2, uniformColor, bgColor, borderColor);
 
-   // 6. Alertes localisées (FR / EN)
-   if(InpEnableAlerts && rates_total > 2)
+   // 6. Alertes sur Bougie Fermée (Anti-Repeinte)
+   if(rates_total > 2)
    {
-      double closedRSI = RSIBuffer[rates_total - 2];
-      double prevRSI   = RSIBuffer[rates_total - 3];
-      datetime barTime = time[rates_total - 2];
+      int lastClosedBar = rates_total - 2;
+      datetime barTime = time[lastClosedBar];
 
-      if(barTime != lastAlertTime)
+      // A. Alertes Signaux de Cycle Complet (Achat: Survente -> Surachat | Vente: Surachat -> Survente)
+      if(InpAlertOnSignal && barTime != lastSignalAlertTime)
       {
+         if(BufferBuySignal[lastClosedBar] != EMPTY_VALUE)
+         {
+            lastSignalAlertTime = barTime;
+            string signalMsg = isFrench
+               ? StringFormat("🚀 SIGNAL ACHAT CONFIRMÉ - %s [%s] : Le RSI entre en Surachat (%.2f >= %.0f) après un cycle complet depuis la Survente !", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOverbought)
+               : StringFormat("🚀 BUY BREAKOUT SIGNAL - %s [%s] : RSI entered Overbought (%.2f >= %.0f) after a full cycle from Oversold!", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOverbought);
+            Alert(signalMsg);
+            if(InpEnablePush) SendNotification(signalMsg);
+         }
+         else if(BufferSellSignal[lastClosedBar] != EMPTY_VALUE)
+         {
+            lastSignalAlertTime = barTime;
+            string signalMsg = isFrench
+               ? StringFormat("🔻 SIGNAL VENTE CONFIRMÉ - %s [%s] : Le RSI entre en Survente (%.2f <= %.0f) après un cycle complet depuis le Surachat !", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOversold)
+               : StringFormat("🔻 SELL BREAKDOWN SIGNAL - %s [%s] : RSI entered Oversold (%.2f <= %.0f) after a full cycle from Overbought!", _Symbol, EnumToString(_Period), RSIBuffer[lastClosedBar], InpLevelOversold);
+            Alert(signalMsg);
+            if(InpEnablePush) SendNotification(signalMsg);
+         }
+      }
+
+      // B. Alertes Niveaux Extrêmes Standard
+      if(InpEnableAlerts && barTime != lastAlertTime)
+      {
+         double closedRSI = RSIBuffer[lastClosedBar];
+         double prevRSI   = RSIBuffer[rates_total - 3];
+
          if(prevRSI < InpLevelOverbought && closedRSI >= InpLevelOverbought)
          {
             lastAlertTime = barTime;
