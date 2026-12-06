@@ -11,6 +11,7 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **D
 
 ## 🌟 Key Features
 
+* **🌍 Bilingual Engine (English & Français)**: Dynamic auto-detection of MetaTrader terminal language (`TerminalInfoString`). Automatically switches HUD telemetry, tags (`▲ Fort / ▲ Strong`), and alerts between French and English.
 * **Dynamic RSI Clouds (Drawing Fill)**:
   * 🟢 **Bullish Cloud**: Visual expansion from 50 to RSI value.
   * 🔴 **Bearish Cloud**: Visual compression from 50 down to RSI value.

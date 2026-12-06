@@ -1,7 +1,7 @@
 //+------------------------------------------------------------------+
 //|                                       Paolo_Custom_RSI_Cloud.mq5 |
 //|                   Copyright 2026, Vogel Sessien Paolo BASSO     |
-//|                                             https://www.mql5.com |
+//|                     https://www.mql5.com/en/users/vogelpaolo     |
 //+------------------------------------------------------------------+
 #property copyright "Vogel Sessien Paolo BASSO"
 #property link      "https://www.mql5.com/en/users/vogelpaolo"
@@ -15,105 +15,118 @@
 #property indicator_plots   8
 
 //--- Plot 1 : Nuage Zone Neutre (45 à 55 en fond)
-#property indicator_label1  "Cloud Neutre (45-55)"
+#property indicator_label1  "Cloud Neutral (45-55)"
 #property indicator_type1   DRAW_FILLING
 #property indicator_color1  C'32,32,38', C'32,32,38'
 
 //--- Plot 2 : Nuage Haussier (50 vers RSI)
-#property indicator_label2  "Cloud Haussier (50 -> RSI)"
+#property indicator_label2  "Cloud Bullish (50 -> RSI)"
 #property indicator_type2   DRAW_FILLING
 #property indicator_color2  C'18,50,25', C'18,50,25'
 
 //--- Plot 3 : Nuage Baissier (50 vers RSI)
-#property indicator_label3  "Cloud Baissier (50 -> RSI)"
+#property indicator_label3  "Cloud Bearish (50 -> RSI)"
 #property indicator_type3   DRAW_FILLING
 #property indicator_color3  C'55,18,22', C'55,18,22'
 
 //--- Plot 4 : Nuage Surachat Extrême (> 70)
-#property indicator_label4  "Cloud Surachat (> 70)"
+#property indicator_label4  "Cloud Overbought (> 70)"
 #property indicator_type4   DRAW_FILLING
 #property indicator_color4  clrLimeGreen, clrLimeGreen
 
 //--- Plot 5 : Nuage Survente Extrême (< 30)
-#property indicator_label5  "Cloud Survente (< 30)"
+#property indicator_label5  "Cloud Oversold (< 30)"
 #property indicator_type5   DRAW_FILLING
 #property indicator_color5  clrCrimson, clrCrimson
 
 //--- Plot 6 : Ligne RSI Principale Multi-Couleurs (MAÎTRE)
-#property indicator_label6  "RSI Ligne"
+#property indicator_label6  "RSI Line"
 #property indicator_type6   DRAW_COLOR_LINE
 #property indicator_style6  STYLE_SOLID
 #property indicator_width6  3
 
 //--- Plot 7 : Moyenne Mobile sur le RSI (Optionnelle)
-#property indicator_label7  "RSI Moyenne Mobile"
+#property indicator_label7  "RSI Moving Average"
 #property indicator_type7   DRAW_LINE
 #property indicator_style7  STYLE_SOLID
 #property indicator_width7  2
 #property indicator_color7  clrYellow
 
 //--- Plot 8 : Courbe RVOL (Secondaire - Fine)
-#property indicator_label8  "Courbe RVOL"
+#property indicator_label8  "RVOL Curve"
 #property indicator_type8   DRAW_LINE
 #property indicator_style8  STYLE_SOLID
 #property indicator_width8  1
 #property indicator_color8  clrAqua
 
 //+------------------------------------------------------------------+
+//| Énumération des Langues                                          |
+//+------------------------------------------------------------------+
+enum ENUM_APP_LANG
+{
+   LANG_AUTO = 0, // Auto (Terminal Language)
+   LANG_EN   = 1, // English
+   LANG_FR   = 2  // Français
+};
+
+//+------------------------------------------------------------------+
 //| Paramètres d'Entrée (100% PERSONNALISABLES)                      |
 //+------------------------------------------------------------------+
-input group "=== 1. Paramètres du RSI ==="
-input int                InpRSIPeriod        = 21;          // Période du RSI
-input ENUM_APPLIED_PRICE InpRSIAppliedPrice  = PRICE_CLOSE; // Prix appliqué
-input int                InpWidthRSILine     = 3;           // Épaisseur Ligne RSI (Maître)
+input group "=== 0. Language / Langue ==="
+input ENUM_APP_LANG      InpLanguage         = LANG_AUTO;   // Language / Langue (Auto/EN/FR)
 
-input group "=== 2. Aperçu Volume & RVOL ==="
-input bool               InpShowRVOLText     = true;        // [✔] Afficher l'aperçu Vol & RVOL dans le Badge ?
-input int                InpVolMAPeriod      = 21;          // Période de référence du RVOL (21 barres)
-input int                InpSmoothRVOL       = 2;           // Lissage RVOL (2 barres pour fluidité exacte)
-input bool               InpShowRVOLCurve    = true;        // [✔] Afficher la courbe RVOL dans la fenêtre ?
-input color              InpColorRVOLCurve   = clrAqua;     // Couleur de la courbe RVOL
-input int                InpWidthRVOLCurve   = 1;           // Épaisseur de la courbe RVOL
+input group "=== 1. Paramètres du RSI / RSI Settings ==="
+input int                InpRSIPeriod        = 21;          // Période RSI / RSI Period
+input ENUM_APPLIED_PRICE InpRSIAppliedPrice  = PRICE_CLOSE; // Prix appliqué / Applied Price
+input int                InpWidthRSILine     = 3;           // Épaisseur Ligne RSI / Line Width
 
-input group "=== 3. Moyenne Mobile sur le RSI (Optionnelle) ==="
-input bool               InpShowRSIMA        = false;       // [ ] Afficher la Moyenne Mobile sur le RSI ?
-input int                InpRSIMAPeriod      = 5120;        // Période de la MM du RSI
-input ENUM_MA_METHOD     InpRSIMAMethod      = MODE_SMA;    // Méthode de la MM
-input color              InpColorRSIMA       = clrYellow;   // Couleur de la MM du RSI
+input group "=== 2. Aperçu Volume & RVOL / Volume Telemetry ==="
+input bool               InpShowRVOLText     = true;        // [✔] Afficher Vol & RVOL dans le Badge ?
+input int                InpVolMAPeriod      = 21;          // Période de référence RVOL / Lookback
+input int                InpSmoothRVOL       = 2;           // Lissage RVOL / RVOL Smoothing
+input bool               InpShowRVOLCurve    = true;        // [✔] Afficher la courbe RVOL / Draw Curve ?
+input color              InpColorRVOLCurve   = clrAqua;     // Couleur courbe RVOL / Curve Color
+input int                InpWidthRVOLCurve   = 1;           // Épaisseur courbe RVOL / Curve Width
 
-input group "=== 4. Niveaux Personnalisables ==="
-input double             InpLevelOverbought  = 70.0;        // Niveau Surachat (Haut)
-input double             InpLevelNeutralHigh = 55.0;        // Borne Haute Zone Neutre
-input double             InpLevelMid         = 50.0;        // Niveau Médian
-input double             InpLevelNeutralLow  = 45.0;        // Borne Basse Zone Neutre
-input double             InpLevelOversold    = 30.0;        // Niveau Survente (Bas)
+input group "=== 3. Moyenne Mobile sur le RSI / RSI Moving Average ==="
+input bool               InpShowRSIMA        = false;       // [ ] Afficher MM sur RSI / Show RSI MA ?
+input int                InpRSIMAPeriod      = 5120;        // Période de la MM / MA Period
+input ENUM_MA_METHOD     InpRSIMAMethod      = MODE_SMA;    // Méthode de la MM / MA Method
+input color              InpColorRSIMA       = clrYellow;   // Couleur de la MM / MA Color
+
+input group "=== 4. Niveaux Personnalisables / Custom Levels ==="
+input double             InpLevelOverbought  = 70.0;        // Surachat / Overbought (> 70)
+input double             InpLevelNeutralHigh = 55.0;        // Neutre Haut / Neutral High
+input double             InpLevelMid         = 50.0;        // Médian / Midline (50)
+input double             InpLevelNeutralLow  = 45.0;        // Neutre Bas / Neutral Low
+input double             InpLevelOversold    = 30.0;        // Survente / Oversold (< 30)
 
 input group "=== 5. Badge HUD ==="
-input bool               InpShowHUD          = true;        // [✔] Afficher le Badge Haute Visibilité ?
-input bool               InpHUDOnMainChart   = false;       // Afficher sur le Graphique Principal (Prix) ?
-input ENUM_BASE_CORNER   InpHUDCorner        = CORNER_LEFT_UPPER; // Coin d'affichage (HAUT GAUCHE)
-input int                InpHUDSize          = 10;          // Taille de police
-input int                InpHUDWidth         = 660;         // Largeur minimale du cadre HUD (pixels)
-input bool               InpHUDOnlyExtreme   = false;       // Afficher uniquement en Surachat / Survente ?
+input bool               InpShowHUD          = true;        // [✔] Afficher le Badge HUD ?
+input bool               InpHUDOnMainChart   = false;       // Afficher sur le Graphique Principal ?
+input ENUM_BASE_CORNER   InpHUDCorner        = CORNER_LEFT_UPPER; // Coin d'affichage / Corner
+input int                InpHUDSize          = 10;          // Taille de police / Font Size
+input int                InpHUDWidth         = 660;         // Largeur minimale HUD / Min Width
+input bool               InpHUDOnlyExtreme   = false;       // Uniquement en Surachat / Survente ?
 
-input group "=== 6. Alertes Sonores & Pop-Up ==="
-input bool               InpEnableAlerts     = true;        // Alertes Pop-up sonores
-input bool               InpEnablePush       = false;       // Notifications Push smartphone
+input group "=== 6. Alertes / Alerts ==="
+input bool               InpEnableAlerts     = true;        // Alertes Pop-up sonores / Pop-up Alerts
+input bool               InpEnablePush       = false;       // Notifications Push mobile / Push Alerts
 
-input group "=== 7. Couleurs des Nuages (Clouds) ==="
-input bool               InpShowClouds       = true;        // Afficher les nuages colorés ?
-input color              InpColorCloudBull   = C'18,55,25'; // Nuage Hausse (50 à RSI)
-input color              InpColorCloudBear   = C'60,18,22'; // Nuage Baisse (50 à RSI)
-input color              InpColorCloudOB     = clrLimeGreen;// Nuage Surachat Extrême (> 70)
-input color              InpColorCloudOS     = clrCrimson;  // Nuage Survente Extrême (< 30)
-input color              InpColorCloudNeut   = C'32,32,38'; // Nuage Zone Neutre (45 à 55)
+input group "=== 7. Couleurs des Nuages / Cloud Colors ==="
+input bool               InpShowClouds       = true;        // Afficher les nuages / Show Clouds ?
+input color              InpColorCloudBull   = C'18,55,25'; // Nuage Hausse / Bullish Cloud
+input color              InpColorCloudBear   = C'60,18,22'; // Nuage Baisse / Bearish Cloud
+input color              InpColorCloudOB     = clrLimeGreen;// Nuage Surachat / Overbought
+input color              InpColorCloudOS     = clrCrimson;  // Nuage Survente / Oversold
+input color              InpColorCloudNeut   = C'32,32,38'; // Nuage Neutre / Neutral Corridor
 
-input group "=== 8. Couleurs de la Ligne RSI ==="
-input color              InpColorLineOB      = clrLimeGreen;     // Ligne Surachat (> 70)
-input color              InpColorLineBull    = clrMediumSeaGreen;// Ligne Hausse (55 à 70)
-input color              InpColorLineNeut    = clrSilver;        // Ligne Neutre (45 à 55)
-input color              InpColorLineBear    = clrCoral;         // Ligne Baisse (30 à 45)
-input color              InpColorLineOS      = clrCrimson;       // Ligne Survente (< 30)
+input group "=== 8. Couleurs de la Ligne / Line Colors ==="
+input color              InpColorLineOB      = clrLimeGreen;     // Ligne Surachat / Overbought
+input color              InpColorLineBull    = clrMediumSeaGreen;// Ligne Hausse / Bullish
+input color              InpColorLineNeut    = clrSilver;        // Ligne Neutre / Neutral
+input color              InpColorLineBear    = clrCoral;         // Ligne Baisse / Bearish
+input color              InpColorLineOS      = clrCrimson;       // Ligne Survente / Oversold
 
 //+------------------------------------------------------------------+
 //| Buffers                                                          |
@@ -134,14 +147,35 @@ double BufferRSIMA[];
 double BufferRVOLCurve[];
 
 int    h_rsi;
+bool   isFrench = false;
 string objHudBG   = "Paolo_RSI_HUD_BG";
 string objHudTXT1 = "Paolo_RSI_HUD_T1";
 string objHudTXT2 = "Paolo_RSI_HUD_T2";
 datetime lastAlertTime = 0;
 
 //+------------------------------------------------------------------+
+//| Détection de la Langue                                           |
+//+------------------------------------------------------------------+
+void InitLanguage()
+{
+   if(InpLanguage == LANG_FR)
+      isFrench = true;
+   else if(InpLanguage == LANG_EN)
+      isFrench = false;
+   else // LANG_AUTO
+   {
+      string lang = TerminalInfoString(TERMINAL_LANGUAGE);
+      if(StringFind(lang, "French") >= 0 || StringFind(lang, "Français") >= 0 || StringFind(lang, "french") >= 0)
+         isFrench = true;
+      else
+         isFrench = false;
+   }
+}
+
+//+------------------------------------------------------------------+
 int OnInit()
 {
+   InitLanguage();
    ObjectsDeleteAll(0, "Paolo_RSI_HUD_");
 
    SetIndexBuffer(0,  BufferNeutTop,     INDICATOR_DATA);
@@ -216,7 +250,7 @@ int OnInit()
    h_rsi = iRSI(_Symbol, _Period, InpRSIPeriod, InpRSIAppliedPrice);
    if(h_rsi == INVALID_HANDLE)
    {
-      Print("Erreur création handle RSI.");
+      Print(isFrench ? "Erreur création handle RSI." : "Failed to create RSI handle.");
       return INIT_FAILED;
    }
 
@@ -233,7 +267,7 @@ void OnDeinit(const int reason)
 }
 
 //+------------------------------------------------------------------+
-//| Affichage du Badge HUD sans AUCUN chevauchement                  |
+//| Affichage du Badge HUD sans chevauchement                        |
 //+------------------------------------------------------------------+
 void DrawHUD(string block1, string block2, color textColor, color bgColor, color borderColor)
 {
@@ -249,28 +283,23 @@ void DrawHUD(string block1, string block2, color textColor, color bgColor, color
    int xPos = 15;
    int yPos = InpHUDOnMainChart ? 20 : 25;
 
-   // 1. Calcul exact de la largeur du Bloc 1 (uint requis par TextGetSize)
    uint w1 = 0, h1 = 0;
    if(!TextSetFont("Segoe UI", -InpHUDSize * 10, FW_BOLD) || !TextGetSize(block1, w1, h1) || w1 == 0)
    {
       w1 = (uint)(StringLen(block1) * (InpHUDSize * 0.88));
    }
 
-   // Le Bloc 2 démarre exactement 12 pixels APRÈS la fin du Bloc 1
    int xOffset2 = 10 + (int)w1 + 12;
 
-   // 2. Calcul de la largeur du Bloc 2 (uint requis par TextGetSize)
    uint w2 = 0, h2 = 0;
    if(!TextSetFont("Segoe UI", -InpHUDSize * 10, FW_NORMAL) || !TextGetSize(block2, w2, h2) || w2 == 0)
    {
       w2 = (uint)(StringLen(block2) * (InpHUDSize * 0.82));
    }
 
-   // La largeur de la boîte s'adapte dynamiquement
    int boxWidth  = (block2 != "") ? MathMax(InpHUDWidth, xOffset2 + (int)w2 + 20) : 200;
    int boxHeight = 36;
 
-   // 3. Fond du Badge
    if(ObjectFind(0, objHudBG) < 0)
    {
       ObjectCreate(0, objHudBG, OBJ_RECTANGLE_LABEL, targetWindow, 0, 0);
@@ -286,7 +315,6 @@ void DrawHUD(string block1, string block2, color textColor, color bgColor, color
    ObjectSetInteger(0, objHudBG, OBJPROP_BGCOLOR, bgColor);
    ObjectSetInteger(0, objHudBG, OBJPROP_COLOR, borderColor);
 
-   // 4. Bloc 1 (RSI + Vol + Moyenne)
    if(ObjectFind(0, objHudTXT1) < 0)
    {
       ObjectCreate(0, objHudTXT1, OBJ_LABEL, targetWindow, 0, 0);
@@ -300,7 +328,6 @@ void DrawHUD(string block1, string block2, color textColor, color bgColor, color
    ObjectSetInteger(0, objHudTXT1, OBJPROP_FONTSIZE, InpHUDSize);
    ObjectSetInteger(0, objHudTXT1, OBJPROP_COLOR, textColor);
 
-   // 5. Bloc 2 (RVOL + Préc + Statut + %) calé après le Bloc 1
    if(block2 != "")
    {
       if(ObjectFind(0, objHudTXT2) < 0)
@@ -440,7 +467,7 @@ int OnCalculate(const int rates_total,
       for(int i = start; i < rates_total; i++) BufferRSIMA[i] = EMPTY_VALUE;
    }
 
-   // 3. Calcul de la Courbe RVOL (Secondaire)
+   // 3. Courbe RVOL
    if(InpShowRVOLCurve)
    {
       int rvolStart = MathMax(start, InpVolMAPeriod + 1);
@@ -475,9 +502,7 @@ int OnCalculate(const int rates_total,
          BufferRVOLCurve[i] = EMPTY_VALUE;
    }
 
-   // ==============================================================
-   // 4. CALCUL DU RVOL & DIAGNOSTIC
-   // ==============================================================
+   // 4. Calcul RVOL
    double currentRSI = RSIBuffer[rates_total - 1];
    long   currentVol = tick_volume[rates_total - 1];
 
@@ -516,32 +541,45 @@ int OnCalculate(const int rates_total,
    string signStr     = (diffInt > 0) ? "+" : "";
    string pctStr      = signStr + IntegerToString(diffInt) + "%";
 
+   // Libellés d'état localisés (FR / EN)
    bool isLiveProgression = (liveRVOL >= prevRVOL);
-   string statusTag = isLiveProgression ? ((liveRVOL >= 1.0) ? "▲ Fort" : "▲ Réveil")
-                                        : ((liveRVOL >= 1.0) ? "▼ Échec" : "▼ Contrac");
+   string statusTag = "";
+   if(isFrench)
+   {
+      statusTag = isLiveProgression ? ((liveRVOL >= 1.0) ? "▲ Fort" : "▲ Réveil")
+                                   : ((liveRVOL >= 1.0) ? "▼ Échec" : "▼ Contrac");
+   }
+   else
+   {
+      statusTag = isLiveProgression ? ((liveRVOL >= 1.0) ? "▲ Strong" : "▲ Surge")
+                                   : ((liveRVOL >= 1.0) ? "▼ Failure" : "▼ Contrac");
+   }
 
-   // ==============================================================
-   // 5. DIVISION ÉQUILIBRÉE : BLOC 1 (RSI+VOL+MOY) / BLOC 2 (RVOL+PRÉC+%)
-   // ==============================================================
+   // 5. Textes HUD localisés (FR / EN)
    string block1 = "";
    string block2 = "";
    color  uniformColor = clrSilver;
-   color  bgColor      = C'18,18,24';   // Fond sombre par défaut
-   color  borderColor  = clrDimGray;    // Bordure neutre grise par défaut
+   color  bgColor      = C'18,18,24';
+   color  borderColor  = clrDimGray;
+
+   string labelAvg = isFrench ? "Moy" : "Avg";
+   string labelPrev = isFrench ? "Préc" : "Prev";
 
    if(currentRSI >= InpLevelOverbought)
    {
       uniformColor = clrLime;
       bgColor      = C'10,38,15';
       borderColor  = clrLimeGreen;
-      block1       = StringFormat("⚡ SURACHAT : %.2f  |  Vol: %d (Moy: %.0f)  |", currentRSI, currentVol, avgVol1);
+      string obTag = isFrench ? "⚡ SURACHAT" : "⚡ OVERBOUGHT";
+      block1       = StringFormat("%s : %.2f  |  Vol: %d (%s: %.0f)  |", obTag, currentRSI, currentVol, labelAvg, avgVol1);
    }
    else if(currentRSI <= InpLevelOversold)
    {
       uniformColor = clrRed;
       bgColor      = C'42,10,14';
       borderColor  = clrCrimson;
-      block1       = StringFormat("⚡ SURVENTE : %.2f  |  Vol: %d (Moy: %.0f)  |", currentRSI, currentVol, avgVol1);
+      string osTag = isFrench ? "⚡ SURVENTE" : "⚡ OVERSOLD";
+      block1       = StringFormat("%s : %.2f  |  Vol: %d (%s: %.0f)  |", osTag, currentRSI, currentVol, labelAvg, avgVol1);
    }
    else
    {
@@ -553,20 +591,19 @@ int OnCalculate(const int rates_total,
 
          bgColor     = C'18,18,24';
          borderColor = clrDimGray;
-         block1      = StringFormat("RSI (%d) : %.2f  |  Vol: %d (Moy: %.0f)  |", InpRSIPeriod, currentRSI, currentVol, avgVol1);
+         block1      = StringFormat("RSI (%d) : %.2f  |  Vol: %d (%s: %.0f)  |", InpRSIPeriod, currentRSI, currentVol, labelAvg, avgVol1);
       }
    }
 
-   // Bloc 2 démarrant proprement après le Bloc 1
    if(InpShowRVOLText && block1 != "")
    {
-      block2 = StringFormat("RVOL: %.2fx (Préc: %.2fx)  %s [%s]", 
-                            liveRVOL, prevRVOL, statusTag, pctStr);
+      block2 = StringFormat("RVOL: %.2fx (%s: %.2fx)  %s [%s]", 
+                            liveRVOL, labelPrev, prevRVOL, statusTag, pctStr);
    }
 
    DrawHUD(block1, block2, uniformColor, bgColor, borderColor);
 
-   // 6. Alertes
+   // 6. Alertes localisées (FR / EN)
    if(InpEnableAlerts && rates_total > 2)
    {
       double closedRSI = RSIBuffer[rates_total - 2];
@@ -578,16 +615,18 @@ int OnCalculate(const int rates_total,
          if(prevRSI < InpLevelOverbought && closedRSI >= InpLevelOverbought)
          {
             lastAlertTime = barTime;
-            string alertMsg = StringFormat("%s [%s] - RSI (%d) EN SURACHAT (> %.0f) : %.2f", 
-                                           _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOverbought, closedRSI);
+            string alertMsg = isFrench 
+               ? StringFormat("%s [%s] - RSI (%d) EN SURACHAT (> %.0f) : %.2f", _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOverbought, closedRSI)
+               : StringFormat("%s [%s] - RSI (%d) OVERBOUGHT (> %.0f) : %.2f", _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOverbought, closedRSI);
             Alert(alertMsg);
             if(InpEnablePush) SendNotification(alertMsg);
          }
          else if(prevRSI > InpLevelOversold && closedRSI <= InpLevelOversold)
          {
             lastAlertTime = barTime;
-            string alertMsg = StringFormat("%s [%s] - RSI (%d) EN SURVENTE (< %.0f) : %.2f", 
-                                           _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOversold, closedRSI);
+            string alertMsg = isFrench
+               ? StringFormat("%s [%s] - RSI (%d) EN SURVENTE (< %.0f) : %.2f", _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOversold, closedRSI)
+               : StringFormat("%s [%s] - RSI (%d) OVERSOLD (< %.0f) : %.2f", _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOversold, closedRSI);
             Alert(alertMsg);
             if(InpEnablePush) SendNotification(alertMsg);
          }
