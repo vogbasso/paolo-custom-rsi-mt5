@@ -296,7 +296,7 @@ int OnInit()
       PlotIndexSetString(3, PLOT_LABEL, StringFormat("Nuage Surachat (>%.0f);Seuil Surachat (%.0f)", InpLevelOverbought, InpLevelOverbought));
       PlotIndexSetString(4, PLOT_LABEL, StringFormat("Seuil Survente (%.0f);Nuage Survente (<%.0f)", InpLevelOversold, InpLevelOversold));
       PlotIndexSetString(5, PLOT_LABEL, StringFormat("Ligne RSI (%d)", InpRSIPeriod));
-      PlotIndexSetString(6, PLOT_LABEL, StringFormat("Moyenne Mobile RSI (%d)", InpRSIPeriod));
+      PlotIndexSetString(6, PLOT_LABEL, StringFormat("Moyenne Mobile RSI (%d)", InpRSIMAPeriod));
       PlotIndexSetString(7, PLOT_LABEL, "Courbe RVOL");
       PlotIndexSetString(8, PLOT_LABEL, "Flèche Achat");
       PlotIndexSetString(9, PLOT_LABEL, "Flèche Vente");
@@ -309,7 +309,7 @@ int OnInit()
       PlotIndexSetString(3, PLOT_LABEL, StringFormat("Overbought Cloud (>%.0f);Overbought Level (%.0f)", InpLevelOverbought, InpLevelOverbought));
       PlotIndexSetString(4, PLOT_LABEL, StringFormat("Oversold Level (%.0f);Oversold Cloud (<%.0f)", InpLevelOversold, InpLevelOversold));
       PlotIndexSetString(5, PLOT_LABEL, StringFormat("RSI Line (%d)", InpRSIPeriod));
-      PlotIndexSetString(6, PLOT_LABEL, StringFormat("RSI Moving Average (%d)", InpRSIPeriod));
+      PlotIndexSetString(6, PLOT_LABEL, StringFormat("RSI Moving Average (%d)", InpRSIMAPeriod));
       PlotIndexSetString(7, PLOT_LABEL, "RVOL Curve");
       PlotIndexSetString(8, PLOT_LABEL, "Buy Arrow");
       PlotIndexSetString(9, PLOT_LABEL, "Sell Arrow");
