@@ -94,7 +94,7 @@ enum ENUM_SIGNAL_DIR
 };
 
 //+------------------------------------------------------------------+
-//| Paramètres d'Entrée (1. Libellés bilingues Français / English)  |
+//| Paramètres d'Entrée                                              |
 //+------------------------------------------------------------------+
 input group "=== 0. Langue / Language ==="
 input ENUM_APP_LANG      InpLanguage         = LANG_AUTO;   // Langue / Language (Auto/EN/FR)
@@ -243,7 +243,7 @@ long TradingSecondsBetween(datetime from, datetime to)
 }
 
 //+------------------------------------------------------------------+
-//| Fonction utilitaire : RVOL avec prorata dynamique                |
+//| Fonction utilitaire : RVOL (4 paramètres)                        |
 //+------------------------------------------------------------------+
 double RVOLAt(int idx, const long &t_vol[], int total, double currentBarFrac)
 {
@@ -288,7 +288,6 @@ int OnInit()
    SetIndexBuffer(15, BufferSellSignal,  INDICATOR_DATA);
    SetIndexBuffer(16, BufferState,       INDICATOR_CALCULATIONS);
 
-   // 3. Définition dynamique des noms des tracés (PLOT_LABEL) selon la langue et les niveaux réels
    if(isFrench)
    {
       PlotIndexSetString(0, PLOT_LABEL, StringFormat("Nuage Neutre (%.0f-%.0f) Haut;Nuage Neutre (%.0f-%.0f) Bas", InpLevelNeutralLow, InpLevelNeutralHigh, InpLevelNeutralLow, InpLevelNeutralHigh));
@@ -297,7 +296,7 @@ int OnInit()
       PlotIndexSetString(3, PLOT_LABEL, StringFormat("Nuage Surachat (>%.0f);Seuil Surachat (%.0f)", InpLevelOverbought, InpLevelOverbought));
       PlotIndexSetString(4, PLOT_LABEL, StringFormat("Seuil Survente (%.0f);Nuage Survente (<%.0f)", InpLevelOversold, InpLevelOversold));
       PlotIndexSetString(5, PLOT_LABEL, StringFormat("Ligne RSI (%d)", InpRSIPeriod));
-      PlotIndexSetString(6, PLOT_LABEL, StringFormat("Moyenne Mobile RSI (%d)", InpRSIMAPeriod));
+      PlotIndexSetString(6, PLOT_LABEL, StringFormat("Moyenne Mobile RSI (%d)", InpRSIPeriod));
       PlotIndexSetString(7, PLOT_LABEL, "Courbe RVOL");
       PlotIndexSetString(8, PLOT_LABEL, "Flèche Achat");
       PlotIndexSetString(9, PLOT_LABEL, "Flèche Vente");
@@ -310,7 +309,7 @@ int OnInit()
       PlotIndexSetString(3, PLOT_LABEL, StringFormat("Overbought Cloud (>%.0f);Overbought Level (%.0f)", InpLevelOverbought, InpLevelOverbought));
       PlotIndexSetString(4, PLOT_LABEL, StringFormat("Oversold Level (%.0f);Oversold Cloud (<%.0f)", InpLevelOversold, InpLevelOversold));
       PlotIndexSetString(5, PLOT_LABEL, StringFormat("RSI Line (%d)", InpRSIPeriod));
-      PlotIndexSetString(6, PLOT_LABEL, StringFormat("RSI Moving Average (%d)", InpRSIMAPeriod));
+      PlotIndexSetString(6, PLOT_LABEL, StringFormat("RSI Moving Average (%d)", InpRSIPeriod));
       PlotIndexSetString(7, PLOT_LABEL, "RVOL Curve");
       PlotIndexSetString(8, PLOT_LABEL, "Buy Arrow");
       PlotIndexSetString(9, PLOT_LABEL, "Sell Arrow");
@@ -533,7 +532,7 @@ int OnCalculate(const int rates_total,
       firstRun = false;
    }
 
-   // Calcul unique de liveFrac pour la bougie en cours
+   // 3. Calcul unique de liveFrac (SEULE source de prorata dans tout le fichier)
    double liveFrac = 1.0;
    if(InpRVOLProrata && rates_total > 0)
    {
@@ -717,7 +716,7 @@ int OnCalculate(const int rates_total,
          BufferRSIMA[i] = EMPTY_VALUE;
    }
 
-   // Courbe RVOL
+   // 1. Courbe RVOL (appel exact à 4 paramètres avec liveFrac)
    if(InpShowRVOLCurve)
    {
       int rvolStart = MathMax(firstValid, InpVolMAPeriod + 1);
@@ -736,7 +735,7 @@ int OnCalculate(const int rates_total,
          int rCount = 0;
          for(int s = 0; s < smooth && (i - s) >= 0; s++)
          {
-            sumR += RVOLAt(i - s, tick_volume, time, rates_total, InpRVOLProrata);
+            sumR += RVOLAt(i - s, tick_volume, rates_total, liveFrac);
             rCount++;
          }
          double rvol_i = (rCount > 0) ? (sumR / (double)rCount) : 1.0;
@@ -753,18 +752,10 @@ int OnCalculate(const int rates_total,
          BufferRVOLCurve[i] = EMPTY_VALUE;
    }
 
-   // Calcul RVOL pour le Badge HUD
+   // 2. Calcul RVOL pour le Badge HUD (liveFrac est l'unique source de prorata)
    double currentRSI = RSIBuffer[rates_total - 1];
    long   currentVol = tick_volume[rates_total - 1];
-
-   double currentVolAdj = (double)currentVol;
-   if(InpRVOLProrata)
-   {
-      double elapsed = (double)(TimeCurrent() - time[rates_total - 1]);
-      double barSec  = (double)PeriodSeconds(_Period);
-      double frac    = MathMax(0.05, MathMin(1.0, elapsed / barSec));
-      currentVolAdj  = (double)currentVol / frac;
-   }
+   double currentVolAdj = (double)currentVol / liveFrac;
 
    int c1 = 0; double sV1 = 0.0;
    for(int v = 1; v <= InpVolMAPeriod && (rates_total - 1 - v) >= 0; v++)
@@ -776,20 +767,22 @@ int OnCalculate(const int rates_total,
 
    int smooth = MathMax(1, InpSmoothRVOL);
 
+   // 1. Appel exact à 4 paramètres pour le RVOL live
    double sumLive = 0.0;
    int countLive = 0;
    for(int s = 0; s < smooth && (rates_total - 1 - s) >= 0; s++)
    {
-      sumLive += RVOLAt(rates_total - 1 - s, tick_volume, time, rates_total, InpRVOLProrata);
+      sumLive += RVOLAt(rates_total - 1 - s, tick_volume, rates_total, liveFrac);
       countLive++;
    }
    double liveRVOL = (countLive > 0) ? (sumLive / (double)countLive) : 1.0;
 
+   // 1. Appel exact à 4 paramètres pour le RVOL précédent (bougie fermée rates_total - 2)
    double sumPrev = 0.0;
    int countPrev = 0;
    for(int s = 0; s < smooth && (rates_total - 2 - s) >= 0; s++)
    {
-      sumPrev += RVOLAt(rates_total - 2 - s, tick_volume, time, rates_total, false);
+      sumPrev += RVOLAt(rates_total - 2 - s, tick_volume, rates_total, 1.0);
       countPrev++;
    }
    double prevRVOL = (countPrev > 0) ? (sumPrev / (double)countPrev) : 1.0;
@@ -799,7 +792,6 @@ int OnCalculate(const int rates_total,
    string signStr     = (diffInt > 0) ? "+" : "";
    string pctStr      = signStr + IntegerToString(diffInt) + "%";
 
-   // 2. Étiquettes d'état RVOL harmonisées
    bool isLiveProgression = (liveRVOL >= prevRVOL);
    string statusTag = "";
    if(isFrench)
