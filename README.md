@@ -42,6 +42,7 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **F
 | `InpLanguage` | `LANG_AUTO` | Auto-detect, English, or Français |
 | `InpRSIPeriod` | `21` | Momentum lookback period |
 | `InpShowSignals` | `true` | Show Full-Cycle Breakout signal arrows |
+| `InpSignalDirection` | `DIR_BOTH` | Signal direction filter (Both, Buy only, Sell only) |
 | `InpArrowsClosedOnly` | `true` | Draw arrows strictly on closed bars |
 | `InpSignalArrowLevel` | `92.0` | Anchored level for BOTH Buy & Sell arrows (Top Zone) |
 | `InpColorSignalBuy` | `clrLime` | Buy arrow color (Top Zone, level 92) |
@@ -86,6 +87,7 @@ Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux
 | `InpLanguage` | `LANG_AUTO` | Détection automatique, English ou Français |
 | `InpRSIPeriod` | `21` | Période de calcul du RSI |
 | `InpShowSignals` | `true` | Afficher les flèches de signaux Achat / Vente |
+| `InpSignalDirection` | `DIR_BOTH` | Filtre de direction des signaux (Les 2 sens, Achat uniquement, Vente uniquement) |
 | `InpArrowsClosedOnly` | `true` | Dessiner les flèches uniquement sur bougie fermée |
 | `InpSignalArrowLevel` | `92.0` | Hauteur d'affichage commune des flèches (Zone Haute) |
 | `InpColorSignalBuy` | `clrLime` | Couleur flèche Achat (Zone Haute, niveau 92) |
