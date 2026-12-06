@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|                                       Paolo_Custom_RSI_Cloud.mq5 |
+//|                                             Paolo_Custom_RSI.mq5 |
 //|                   Copyright 2026, Vogel Sessien Paolo BASSO     |
 //|                     https://www.mql5.com/en/users/vogelpaolo     |
 //+------------------------------------------------------------------+
@@ -392,7 +392,7 @@ int OnInit()
    IndicatorSetInteger(INDICATOR_LEVELSTYLE, 3, STYLE_DOT);
    IndicatorSetInteger(INDICATOR_LEVELSTYLE, 4, STYLE_SOLID);
 
-   string shortName = StringFormat("Paolo RSI Cloud (%d)", InpRSIPeriod);
+   string shortName = StringFormat("Paolo Custom RSI (%d)", InpRSIPeriod);
    IndicatorSetString(INDICATOR_SHORTNAME, shortName);
    IndicatorSetInteger(INDICATOR_DIGITS, 2);
 

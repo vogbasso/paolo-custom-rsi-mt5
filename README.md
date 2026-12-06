@@ -1,4 +1,4 @@
-# ⚡ Paolo Custom RSI Cloud & RVOL for MetaTrader 5 (MT5)
+# ⚡ Paolo Custom RSI & RVOL for MetaTrader 5 (MT5)
 
 ![Platform](https://img.shields.io/badge/Platform-MetaTrader%205-blue.svg)
 ![Language](https://img.shields.io/badge/Language-MQL5-orange.svg)
