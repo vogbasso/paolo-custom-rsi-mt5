@@ -1,0 +1,599 @@
+//+------------------------------------------------------------------+
+//|                                       Paolo_Custom_RSI_Cloud.mq5 |
+//|                                  Copyright 2026, Algo Trading    |
+//|                                             https://www.mql5.com |
+//+------------------------------------------------------------------+
+#property copyright "Algo Trading"
+#property link      "https://www.mql5.com"
+#property version   "15.60"
+#property indicator_separate_window
+
+#property indicator_minimum 0.0
+#property indicator_maximum 100.0
+
+#property indicator_buffers 14
+#property indicator_plots   8
+
+//--- Plot 1 : Nuage Zone Neutre (45 à 55 en fond)
+#property indicator_label1  "Cloud Neutre (45-55)"
+#property indicator_type1   DRAW_FILLING
+#property indicator_color1  C'32,32,38', C'32,32,38'
+
+//--- Plot 2 : Nuage Haussier (50 vers RSI)
+#property indicator_label2  "Cloud Haussier (50 -> RSI)"
+#property indicator_type2   DRAW_FILLING
+#property indicator_color2  C'18,50,25', C'18,50,25'
+
+//--- Plot 3 : Nuage Baissier (50 vers RSI)
+#property indicator_label3  "Cloud Baissier (50 -> RSI)"
+#property indicator_type3   DRAW_FILLING
+#property indicator_color3  C'55,18,22', C'55,18,22'
+
+//--- Plot 4 : Nuage Surachat Extrême (> 70)
+#property indicator_label4  "Cloud Surachat (> 70)"
+#property indicator_type4   DRAW_FILLING
+#property indicator_color4  clrLimeGreen, clrLimeGreen
+
+//--- Plot 5 : Nuage Survente Extrême (< 30)
+#property indicator_label5  "Cloud Survente (< 30)"
+#property indicator_type5   DRAW_FILLING
+#property indicator_color5  clrCrimson, clrCrimson
+
+//--- Plot 6 : Ligne RSI Principale Multi-Couleurs (MAÎTRE)
+#property indicator_label6  "RSI Ligne"
+#property indicator_type6   DRAW_COLOR_LINE
+#property indicator_style6  STYLE_SOLID
+#property indicator_width6  3
+
+//--- Plot 7 : Moyenne Mobile sur le RSI (Optionnelle)
+#property indicator_label7  "RSI Moyenne Mobile"
+#property indicator_type7   DRAW_LINE
+#property indicator_style7  STYLE_SOLID
+#property indicator_width7  2
+#property indicator_color7  clrYellow
+
+//--- Plot 8 : Courbe RVOL (Secondaire - Fine)
+#property indicator_label8  "Courbe RVOL"
+#property indicator_type8   DRAW_LINE
+#property indicator_style8  STYLE_SOLID
+#property indicator_width8  1
+#property indicator_color8  clrAqua
+
+//+------------------------------------------------------------------+
+//| Paramètres d'Entrée (100% PERSONNALISABLES)                      |
+//+------------------------------------------------------------------+
+input group "=== 1. Paramètres du RSI ==="
+input int                InpRSIPeriod        = 21;          // Période du RSI
+input ENUM_APPLIED_PRICE InpRSIAppliedPrice  = PRICE_CLOSE; // Prix appliqué
+input int                InpWidthRSILine     = 3;           // Épaisseur Ligne RSI (Maître)
+
+input group "=== 2. Aperçu Volume & RVOL ==="
+input bool               InpShowRVOLText     = true;        // [✔] Afficher l'aperçu Vol & RVOL dans le Badge ?
+input int                InpVolMAPeriod      = 21;          // Période de référence du RVOL (21 barres)
+input int                InpSmoothRVOL       = 2;           // Lissage RVOL (2 barres pour fluidité exacte)
+input bool               InpShowRVOLCurve    = true;        // [✔] Afficher la courbe RVOL dans la fenêtre ?
+input color              InpColorRVOLCurve   = clrAqua;     // Couleur de la courbe RVOL
+input int                InpWidthRVOLCurve   = 1;           // Épaisseur de la courbe RVOL
+
+input group "=== 3. Moyenne Mobile sur le RSI (Optionnelle) ==="
+input bool               InpShowRSIMA        = false;       // [ ] Afficher la Moyenne Mobile sur le RSI ?
+input int                InpRSIMAPeriod      = 5120;        // Période de la MM du RSI
+input ENUM_MA_METHOD     InpRSIMAMethod      = MODE_SMA;    // Méthode de la MM
+input color              InpColorRSIMA       = clrYellow;   // Couleur de la MM du RSI
+
+input group "=== 4. Niveaux Personnalisables ==="
+input double             InpLevelOverbought  = 70.0;        // Niveau Surachat (Haut)
+input double             InpLevelNeutralHigh = 55.0;        // Borne Haute Zone Neutre
+input double             InpLevelMid         = 50.0;        // Niveau Médian
+input double             InpLevelNeutralLow  = 45.0;        // Borne Basse Zone Neutre
+input double             InpLevelOversold    = 30.0;        // Niveau Survente (Bas)
+
+input group "=== 5. Badge HUD ==="
+input bool               InpShowHUD          = true;        // [✔] Afficher le Badge Haute Visibilité ?
+input bool               InpHUDOnMainChart   = false;       // Afficher sur le Graphique Principal (Prix) ?
+input ENUM_BASE_CORNER   InpHUDCorner        = CORNER_LEFT_UPPER; // Coin d'affichage (HAUT GAUCHE)
+input int                InpHUDSize          = 10;          // Taille de police
+input int                InpHUDWidth         = 660;         // Largeur minimale du cadre HUD (pixels)
+input bool               InpHUDOnlyExtreme   = false;       // Afficher uniquement en Surachat / Survente ?
+
+input group "=== 6. Alertes Sonores & Pop-Up ==="
+input bool               InpEnableAlerts     = true;        // Alertes Pop-up sonores
+input bool               InpEnablePush       = false;       // Notifications Push smartphone
+
+input group "=== 7. Couleurs des Nuages (Clouds) ==="
+input bool               InpShowClouds       = true;        // Afficher les nuages colorés ?
+input color              InpColorCloudBull   = C'18,55,25'; // Nuage Hausse (50 à RSI)
+input color              InpColorCloudBear   = C'60,18,22'; // Nuage Baisse (50 à RSI)
+input color              InpColorCloudOB     = clrLimeGreen;// Nuage Surachat Extrême (> 70)
+input color              InpColorCloudOS     = clrCrimson;  // Nuage Survente Extrême (< 30)
+input color              InpColorCloudNeut   = C'32,32,38'; // Nuage Zone Neutre (45 à 55)
+
+input group "=== 8. Couleurs de la Ligne RSI ==="
+input color              InpColorLineOB      = clrLimeGreen;     // Ligne Surachat (> 70)
+input color              InpColorLineBull    = clrMediumSeaGreen;// Ligne Hausse (55 à 70)
+input color              InpColorLineNeut    = clrSilver;        // Ligne Neutre (45 à 55)
+input color              InpColorLineBear    = clrCoral;         // Ligne Baisse (30 à 45)
+input color              InpColorLineOS      = clrCrimson;       // Ligne Survente (< 30)
+
+//+------------------------------------------------------------------+
+//| Buffers                                                          |
+//+------------------------------------------------------------------+
+double BufferNeutTop[];
+double BufferNeutBot[];
+double BufferBullRSI[];
+double BufferBullMid[];
+double BufferBearMid[];
+double BufferBearRSI[];
+double BufferOB_RSI[];
+double BufferOB_Level[];
+double BufferOS_Level[];
+double BufferOS_RSI[];
+double RSIBuffer[];
+double ColorBuffer[];
+double BufferRSIMA[];
+double BufferRVOLCurve[];
+
+int    h_rsi;
+string objHudBG   = "Paolo_RSI_HUD_BG";
+string objHudTXT1 = "Paolo_RSI_HUD_T1";
+string objHudTXT2 = "Paolo_RSI_HUD_T2";
+datetime lastAlertTime = 0;
+
+//+------------------------------------------------------------------+
+int OnInit()
+{
+   ObjectsDeleteAll(0, "Paolo_RSI_HUD_");
+
+   SetIndexBuffer(0,  BufferNeutTop,     INDICATOR_DATA);
+   SetIndexBuffer(1,  BufferNeutBot,     INDICATOR_DATA);
+   SetIndexBuffer(2,  BufferBullRSI,     INDICATOR_DATA);
+   SetIndexBuffer(3,  BufferBullMid,     INDICATOR_DATA);
+   SetIndexBuffer(4,  BufferBearMid,     INDICATOR_DATA);
+   SetIndexBuffer(5,  BufferBearRSI,     INDICATOR_DATA);
+   SetIndexBuffer(6,  BufferOB_RSI,      INDICATOR_DATA);
+   SetIndexBuffer(7,  BufferOB_Level,    INDICATOR_DATA);
+   SetIndexBuffer(8,  BufferOS_Level,    INDICATOR_DATA);
+   SetIndexBuffer(9,  BufferOS_RSI,      INDICATOR_DATA);
+   SetIndexBuffer(10, RSIBuffer,         INDICATOR_DATA);
+   SetIndexBuffer(11, ColorBuffer,       INDICATOR_COLOR_INDEX);
+   SetIndexBuffer(12, BufferRSIMA,       INDICATOR_DATA);
+   SetIndexBuffer(13, BufferRVOLCurve,   INDICATOR_DATA);
+
+   PlotIndexSetInteger(0, PLOT_LINE_COLOR, 0, InpColorCloudNeut);
+   PlotIndexSetInteger(0, PLOT_LINE_COLOR, 1, InpColorCloudNeut);
+   PlotIndexSetInteger(1, PLOT_LINE_COLOR, 0, InpColorCloudBull);
+   PlotIndexSetInteger(1, PLOT_LINE_COLOR, 1, InpColorCloudBull);
+   PlotIndexSetInteger(2, PLOT_LINE_COLOR, 0, InpColorCloudBear);
+   PlotIndexSetInteger(2, PLOT_LINE_COLOR, 1, InpColorCloudBear);
+   PlotIndexSetInteger(3, PLOT_LINE_COLOR, 0, InpColorCloudOB);
+   PlotIndexSetInteger(3, PLOT_LINE_COLOR, 1, InpColorCloudOB);
+   PlotIndexSetInteger(4, PLOT_LINE_COLOR, 0, InpColorCloudOS);
+   PlotIndexSetInteger(4, PLOT_LINE_COLOR, 1, InpColorCloudOS);
+
+   PlotIndexSetInteger(5, PLOT_COLOR_INDEXES, 5);
+   PlotIndexSetInteger(5, PLOT_LINE_COLOR, 0, InpColorLineOB);
+   PlotIndexSetInteger(5, PLOT_LINE_COLOR, 1, InpColorLineBull);
+   PlotIndexSetInteger(5, PLOT_LINE_COLOR, 2, InpColorLineNeut);
+   PlotIndexSetInteger(5, PLOT_LINE_COLOR, 3, InpColorLineBear);
+   PlotIndexSetInteger(5, PLOT_LINE_COLOR, 4, InpColorLineOS);
+   PlotIndexSetInteger(5, PLOT_LINE_WIDTH, InpWidthRSILine);
+
+   PlotIndexSetInteger(6, PLOT_DRAW_TYPE, InpShowRSIMA ? DRAW_LINE : DRAW_NONE);
+   PlotIndexSetInteger(6, PLOT_LINE_COLOR, InpColorRSIMA);
+   PlotIndexSetInteger(6, PLOT_LINE_STYLE, STYLE_SOLID);
+   PlotIndexSetInteger(6, PLOT_LINE_WIDTH, 2);
+   PlotIndexSetDouble(6,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
+   PlotIndexSetInteger(7, PLOT_DRAW_TYPE, InpShowRVOLCurve ? DRAW_LINE : DRAW_NONE);
+   PlotIndexSetInteger(7, PLOT_LINE_COLOR, InpColorRVOLCurve);
+   PlotIndexSetInteger(7, PLOT_LINE_STYLE, STYLE_SOLID);
+   PlotIndexSetInteger(7, PLOT_LINE_WIDTH, InpWidthRVOLCurve);
+   PlotIndexSetDouble(7,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
+   IndicatorSetInteger(INDICATOR_LEVELS, 5);
+   IndicatorSetDouble(INDICATOR_LEVELVALUE, 0, InpLevelOversold);
+   IndicatorSetDouble(INDICATOR_LEVELVALUE, 1, InpLevelNeutralLow);
+   IndicatorSetDouble(INDICATOR_LEVELVALUE, 2, InpLevelMid);
+   IndicatorSetDouble(INDICATOR_LEVELVALUE, 3, InpLevelNeutralHigh);
+   IndicatorSetDouble(INDICATOR_LEVELVALUE, 4, InpLevelOverbought);
+
+   IndicatorSetInteger(INDICATOR_LEVELCOLOR, 0, InpColorLineOS);
+   IndicatorSetInteger(INDICATOR_LEVELCOLOR, 1, clrDimGray);
+   IndicatorSetInteger(INDICATOR_LEVELCOLOR, 2, clrGray);
+   IndicatorSetInteger(INDICATOR_LEVELCOLOR, 3, clrDimGray);
+   IndicatorSetInteger(INDICATOR_LEVELCOLOR, 4, InpColorLineOB);
+
+   IndicatorSetInteger(INDICATOR_LEVELSTYLE, 0, STYLE_SOLID);
+   IndicatorSetInteger(INDICATOR_LEVELSTYLE, 1, STYLE_DOT);
+   IndicatorSetInteger(INDICATOR_LEVELSTYLE, 2, STYLE_DASH);
+   IndicatorSetInteger(INDICATOR_LEVELSTYLE, 3, STYLE_DOT);
+   IndicatorSetInteger(INDICATOR_LEVELSTYLE, 4, STYLE_SOLID);
+
+   string shortName = StringFormat("Paolo RSI Cloud (%d)", InpRSIPeriod);
+   IndicatorSetString(INDICATOR_SHORTNAME, shortName);
+   IndicatorSetInteger(INDICATOR_DIGITS, 2);
+
+   h_rsi = iRSI(_Symbol, _Period, InpRSIPeriod, InpRSIAppliedPrice);
+   if(h_rsi == INVALID_HANDLE)
+   {
+      Print("Erreur création handle RSI.");
+      return INIT_FAILED;
+   }
+
+   return INIT_SUCCEEDED;
+}
+
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+{
+   IndicatorRelease(h_rsi);
+   ObjectDelete(0, objHudBG);
+   ObjectDelete(0, objHudTXT1);
+   ObjectDelete(0, objHudTXT2);
+}
+
+//+------------------------------------------------------------------+
+//| Affichage du Badge HUD sans AUCUN chevauchement                  |
+//+------------------------------------------------------------------+
+void DrawHUD(string block1, string block2, color textColor, color bgColor, color borderColor)
+{
+   if(!InpShowHUD || block1 == "")
+   {
+      ObjectDelete(0, objHudBG);
+      ObjectDelete(0, objHudTXT1);
+      ObjectDelete(0, objHudTXT2);
+      return;
+   }
+
+   int targetWindow = InpHUDOnMainChart ? 0 : ChartWindowFind();
+   int xPos = 15;
+   int yPos = InpHUDOnMainChart ? 20 : 25;
+
+   // 1. Calcul exact de la largeur du Bloc 1 (uint requis par TextGetSize)
+   uint w1 = 0, h1 = 0;
+   if(!TextSetFont("Segoe UI", -InpHUDSize * 10, FW_BOLD) || !TextGetSize(block1, w1, h1) || w1 == 0)
+   {
+      w1 = (uint)(StringLen(block1) * (InpHUDSize * 0.88));
+   }
+
+   // Le Bloc 2 démarre exactement 12 pixels APRÈS la fin du Bloc 1
+   int xOffset2 = 10 + (int)w1 + 12;
+
+   // 2. Calcul de la largeur du Bloc 2 (uint requis par TextGetSize)
+   uint w2 = 0, h2 = 0;
+   if(!TextSetFont("Segoe UI", -InpHUDSize * 10, FW_NORMAL) || !TextGetSize(block2, w2, h2) || w2 == 0)
+   {
+      w2 = (uint)(StringLen(block2) * (InpHUDSize * 0.82));
+   }
+
+   // La largeur de la boîte s'adapte dynamiquement
+   int boxWidth  = (block2 != "") ? MathMax(InpHUDWidth, xOffset2 + (int)w2 + 20) : 200;
+   int boxHeight = 36;
+
+   // 3. Fond du Badge
+   if(ObjectFind(0, objHudBG) < 0)
+   {
+      ObjectCreate(0, objHudBG, OBJ_RECTANGLE_LABEL, targetWindow, 0, 0);
+      ObjectSetInteger(0, objHudBG, OBJPROP_CORNER, InpHUDCorner);
+      ObjectSetInteger(0, objHudBG, OBJPROP_XDISTANCE, xPos);
+      ObjectSetInteger(0, objHudBG, OBJPROP_YDISTANCE, yPos);
+      ObjectSetInteger(0, objHudBG, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+      ObjectSetInteger(0, objHudBG, OBJPROP_WIDTH, 2);
+      ObjectSetInteger(0, objHudBG, OBJPROP_SELECTABLE, false);
+   }
+   ObjectSetInteger(0, objHudBG, OBJPROP_XSIZE, boxWidth);
+   ObjectSetInteger(0, objHudBG, OBJPROP_YSIZE, boxHeight);
+   ObjectSetInteger(0, objHudBG, OBJPROP_BGCOLOR, bgColor);
+   ObjectSetInteger(0, objHudBG, OBJPROP_COLOR, borderColor);
+
+   // 4. Bloc 1 (RSI + Vol + Moyenne)
+   if(ObjectFind(0, objHudTXT1) < 0)
+   {
+      ObjectCreate(0, objHudTXT1, OBJ_LABEL, targetWindow, 0, 0);
+      ObjectSetInteger(0, objHudTXT1, OBJPROP_CORNER, InpHUDCorner);
+      ObjectSetInteger(0, objHudTXT1, OBJPROP_XDISTANCE, xPos + 10);
+      ObjectSetInteger(0, objHudTXT1, OBJPROP_YDISTANCE, yPos + 9);
+      ObjectSetString(0, objHudTXT1, OBJPROP_FONT, "Segoe UI Bold");
+      ObjectSetInteger(0, objHudTXT1, OBJPROP_SELECTABLE, false);
+   }
+   ObjectSetString(0, objHudTXT1, OBJPROP_TEXT, block1);
+   ObjectSetInteger(0, objHudTXT1, OBJPROP_FONTSIZE, InpHUDSize);
+   ObjectSetInteger(0, objHudTXT1, OBJPROP_COLOR, textColor);
+
+   // 5. Bloc 2 (RVOL + Préc + Statut + %) calé après le Bloc 1
+   if(block2 != "")
+   {
+      if(ObjectFind(0, objHudTXT2) < 0)
+      {
+         ObjectCreate(0, objHudTXT2, OBJ_LABEL, targetWindow, 0, 0);
+         ObjectSetInteger(0, objHudTXT2, OBJPROP_CORNER, InpHUDCorner);
+         ObjectSetInteger(0, objHudTXT2, OBJPROP_YDISTANCE, yPos + 9);
+         ObjectSetString(0, objHudTXT2, OBJPROP_FONT, "Segoe UI");
+         ObjectSetInteger(0, objHudTXT2, OBJPROP_SELECTABLE, false);
+      }
+      ObjectSetInteger(0, objHudTXT2, OBJPROP_XDISTANCE, xPos + xOffset2);
+      ObjectSetString(0, objHudTXT2, OBJPROP_TEXT, block2);
+      ObjectSetInteger(0, objHudTXT2, OBJPROP_FONTSIZE, InpHUDSize);
+      ObjectSetInteger(0, objHudTXT2, OBJPROP_COLOR, textColor);
+   }
+   else
+   {
+      ObjectDelete(0, objHudTXT2);
+   }
+
+   ChartRedraw(0);
+}
+
+//+------------------------------------------------------------------+
+int OnCalculate(const int rates_total,
+                const int prev_calculated,
+                const datetime &time[],
+                const double &open[],
+                const double &high[],
+                const double &low[],
+                const double &close[],
+                const long &tick_volume[],
+                const long &volume[],
+                const int &spread[])
+{
+   if(rates_total < InpRSIPeriod + 5)
+      return 0;
+
+   int copied = CopyBuffer(h_rsi, 0, 0, rates_total, RSIBuffer);
+   if(copied <= 0)
+      return 0;
+
+   int start = (prev_calculated == 0) ? 0 : prev_calculated - 1;
+
+   for(int i = start; i < rates_total; i++)
+   {
+      double rsi = RSIBuffer[i];
+
+      if(InpShowClouds)
+      {
+         BufferNeutTop[i] = InpLevelNeutralHigh;
+         BufferNeutBot[i] = InpLevelNeutralLow;
+
+         if(rsi > InpLevelMid)
+         {
+            BufferBullRSI[i] = rsi;
+            BufferBullMid[i] = InpLevelMid;
+         }
+         else
+         {
+            BufferBullRSI[i] = InpLevelMid;
+            BufferBullMid[i] = InpLevelMid;
+         }
+
+         if(rsi < InpLevelMid)
+         {
+            BufferBearMid[i] = InpLevelMid;
+            BufferBearRSI[i] = rsi;
+         }
+         else
+         {
+            BufferBearMid[i] = InpLevelMid;
+            BufferBearRSI[i] = InpLevelMid;
+         }
+
+         if(rsi > InpLevelOverbought)
+         {
+            BufferOB_RSI[i]   = rsi;
+            BufferOB_Level[i] = InpLevelOverbought;
+         }
+         else
+         {
+            BufferOB_RSI[i]   = InpLevelOverbought;
+            BufferOB_Level[i] = InpLevelOverbought;
+         }
+
+         if(rsi < InpLevelOversold)
+         {
+            BufferOS_Level[i] = InpLevelOversold;
+            BufferOS_RSI[i]   = rsi;
+         }
+         else
+         {
+            BufferOS_Level[i] = InpLevelOversold;
+            BufferOS_RSI[i]   = InpLevelOversold;
+         }
+      }
+      else
+      {
+         BufferNeutTop[i]  = EMPTY_VALUE;
+         BufferNeutBot[i]  = EMPTY_VALUE;
+         BufferBullRSI[i]  = EMPTY_VALUE;
+         BufferBullMid[i]  = EMPTY_VALUE;
+         BufferBearMid[i]  = EMPTY_VALUE;
+         BufferBearRSI[i]  = EMPTY_VALUE;
+         BufferOB_RSI[i]   = EMPTY_VALUE;
+         BufferOB_Level[i] = EMPTY_VALUE;
+         BufferOS_Level[i] = EMPTY_VALUE;
+         BufferOS_RSI[i]   = EMPTY_VALUE;
+      }
+
+      if(rsi >= InpLevelOverbought)
+         ColorBuffer[i] = 0;
+      else if(rsi <= InpLevelOversold)
+         ColorBuffer[i] = 4;
+      else if(rsi >= InpLevelNeutralLow && rsi <= InpLevelNeutralHigh)
+         ColorBuffer[i] = 2;
+      else if(rsi > InpLevelNeutralHigh && rsi < InpLevelOverbought)
+         ColorBuffer[i] = 1;
+      else
+         ColorBuffer[i] = 3;
+   }
+
+   // 2. Moyenne Mobile sur RSI
+   if(InpShowRSIMA)
+   {
+      int maStart = MathMax(start, InpRSIPeriod + InpRSIMAPeriod);
+      for(int i = maStart; i < rates_total; i++)
+      {
+         double sum = 0.0;
+         for(int k = 0; k < InpRSIMAPeriod; k++) sum += RSIBuffer[i - k];
+         BufferRSIMA[i] = sum / InpRSIMAPeriod;
+      }
+   }
+   else
+   {
+      for(int i = start; i < rates_total; i++) BufferRSIMA[i] = EMPTY_VALUE;
+   }
+
+   // 3. Calcul de la Courbe RVOL (Secondaire)
+   if(InpShowRVOLCurve)
+   {
+      int rvolStart = MathMax(start, InpVolMAPeriod + 1);
+      if(prev_calculated == 0)
+      {
+         for(int c = 0; c < rvolStart && c < rates_total; c++)
+            BufferRVOLCurve[c] = EMPTY_VALUE;
+      }
+
+      for(int i = rvolStart; i < rates_total; i++)
+      {
+         int count = 0;
+         double sumVol = 0.0;
+         for(int v = 1; v <= InpVolMAPeriod && (i - v) >= 0; v++)
+         {
+            sumVol += (double)tick_volume[i - v];
+            count++;
+         }
+         double avgVol_i = (count > 0) ? (sumVol / (double)count) : (double)tick_volume[i];
+         double rvol_i   = (avgVol_i > 0.0) ? ((double)tick_volume[i] / avgVol_i) : 1.0;
+
+         double curveVal = rvol_i * InpLevelMid;
+         if(curveVal > 100.0) curveVal = 100.0;
+         if(curveVal < 0.0)   curveVal = 0.0;
+
+         BufferRVOLCurve[i] = curveVal;
+      }
+   }
+   else
+   {
+      for(int i = start; i < rates_total; i++)
+         BufferRVOLCurve[i] = EMPTY_VALUE;
+   }
+
+   // ==============================================================
+   // 4. CALCUL DU RVOL & DIAGNOSTIC
+   // ==============================================================
+   double currentRSI = RSIBuffer[rates_total - 1];
+   long   currentVol = tick_volume[rates_total - 1];
+
+   int c1 = 0; double sV1 = 0.0;
+   for(int v = 1; v <= InpVolMAPeriod && (rates_total - 1 - v) >= 0; v++)
+   {
+      sV1 += (double)tick_volume[rates_total - 1 - v];
+      c1++;
+   }
+   double avgVol1 = (c1 > 0) ? (sV1 / (double)c1) : (double)currentVol;
+   double rvolRaw1 = (avgVol1 > 0.0) ? ((double)currentVol / avgVol1) : 1.0;
+
+   int c2 = 0; double sV2 = 0.0;
+   for(int v = 1; v <= InpVolMAPeriod && (rates_total - 2 - v) >= 0; v++)
+   {
+      sV2 += (double)tick_volume[rates_total - 2 - v];
+      c2++;
+   }
+   double avgVol2 = (c2 > 0) ? (sV2 / (double)c2) : (double)tick_volume[rates_total - 2];
+   double rvolRaw2 = (avgVol2 > 0.0) ? ((double)tick_volume[rates_total - 2] / avgVol2) : 1.0;
+
+   double liveRVOL = rvolRaw1;
+   double prevRVOL = rvolRaw2;
+   if(InpSmoothRVOL > 1)
+   {
+      liveRVOL = (rvolRaw1 + rvolRaw2) / 2.0;
+      int c3 = 0; double sV3 = 0.0;
+      for(int v = 1; v <= InpVolMAPeriod && (rates_total - 3 - v) >= 0; v++) { sV3 += (double)tick_volume[rates_total - 3 - v]; c3++; }
+      double avgVol3 = (c3 > 0) ? (sV3 / (double)c3) : (double)tick_volume[rates_total - 3];
+      double rvolRaw3 = (avgVol3 > 0.0) ? ((double)tick_volume[rates_total - 3] / avgVol3) : 1.0;
+      prevRVOL = (rvolRaw2 + rvolRaw3) / 2.0;
+   }
+
+   double rvolDiffPct = (prevRVOL > 0.0) ? (((liveRVOL - prevRVOL) / prevRVOL) * 100.0) : 0.0;
+   int    diffInt     = (int)MathRound(rvolDiffPct);
+   string signStr     = (diffInt > 0) ? "+" : "";
+   string pctStr      = signStr + IntegerToString(diffInt) + "%";
+
+   bool isLiveProgression = (liveRVOL >= prevRVOL);
+   string statusTag = isLiveProgression ? ((liveRVOL >= 1.0) ? "▲ Fort" : "▲ Réveil")
+                                        : ((liveRVOL >= 1.0) ? "▼ Échec" : "▼ Contrac");
+
+   // ==============================================================
+   // 5. DIVISION ÉQUILIBRÉE : BLOC 1 (RSI+VOL+MOY) / BLOC 2 (RVOL+PRÉC+%)
+   // ==============================================================
+   string block1 = "";
+   string block2 = "";
+   color  uniformColor = clrSilver;
+   color  bgColor      = C'18,18,24';   // Fond sombre par défaut
+   color  borderColor  = clrDimGray;    // Bordure neutre grise par défaut
+
+   if(currentRSI >= InpLevelOverbought)
+   {
+      uniformColor = clrLime;
+      bgColor      = C'10,38,15';
+      borderColor  = clrLimeGreen;
+      block1       = StringFormat("⚡ SURACHAT : %.2f  |  Vol: %d (Moy: %.0f)  |", currentRSI, currentVol, avgVol1);
+   }
+   else if(currentRSI <= InpLevelOversold)
+   {
+      uniformColor = clrRed;
+      bgColor      = C'42,10,14';
+      borderColor  = clrCrimson;
+      block1       = StringFormat("⚡ SURVENTE : %.2f  |  Vol: %d (Moy: %.0f)  |", currentRSI, currentVol, avgVol1);
+   }
+   else
+   {
+      if(!InpHUDOnlyExtreme)
+      {
+         if(currentRSI >= InpLevelNeutralHigh)      uniformColor = clrMediumSeaGreen;
+         else if(currentRSI <= InpLevelNeutralLow) uniformColor = clrCoral;
+         else                                      uniformColor = clrSilver;
+
+         bgColor     = C'18,18,24';
+         borderColor = clrDimGray;
+         block1      = StringFormat("RSI (%d) : %.2f  |  Vol: %d (Moy: %.0f)  |", InpRSIPeriod, currentRSI, currentVol, avgVol1);
+      }
+   }
+
+   // Bloc 2 démarrant proprement après le Bloc 1
+   if(InpShowRVOLText && block1 != "")
+   {
+      block2 = StringFormat("RVOL: %.2fx (Préc: %.2fx)  %s [%s]", 
+                            liveRVOL, prevRVOL, statusTag, pctStr);
+   }
+
+   DrawHUD(block1, block2, uniformColor, bgColor, borderColor);
+
+   // 6. Alertes
+   if(InpEnableAlerts && rates_total > 2)
+   {
+      double closedRSI = RSIBuffer[rates_total - 2];
+      double prevRSI   = RSIBuffer[rates_total - 3];
+      datetime barTime = time[rates_total - 2];
+
+      if(barTime != lastAlertTime)
+      {
+         if(prevRSI < InpLevelOverbought && closedRSI >= InpLevelOverbought)
+         {
+            lastAlertTime = barTime;
+            string alertMsg = StringFormat("%s [%s] - RSI (%d) EN SURACHAT (> %.0f) : %.2f", 
+                                           _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOverbought, closedRSI);
+            Alert(alertMsg);
+            if(InpEnablePush) SendNotification(alertMsg);
+         }
+         else if(prevRSI > InpLevelOversold && closedRSI <= InpLevelOversold)
+         {
+            lastAlertTime = barTime;
+            string alertMsg = StringFormat("%s [%s] - RSI (%d) EN SURVENTE (< %.0f) : %.2f", 
+                                           _Symbol, EnumToString(_Period), InpRSIPeriod, InpLevelOversold, closedRSI);
+            Alert(alertMsg);
+            if(InpEnablePush) SendNotification(alertMsg);
+         }
+      }
+   }
+
+   return rates_total;
+}
+//+------------------------------------------------------------------+
