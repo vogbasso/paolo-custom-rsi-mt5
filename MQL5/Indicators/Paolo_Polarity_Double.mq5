@@ -59,17 +59,17 @@ input ENUM_APPLIED_PRICE InpAppliedPrice     = PRICE_CLOSE; // Prix appliqué / 
 
 input group "=== 2. Stratégie d'Entrée / Entry Strategy ==="
 input ENUM_TRADE_DIR     InpDirectionMode    = DIR_BOTH;    // Direction autorisée / Allowed Direction
-input bool               InpEnableEntry1     = true;        // [✔] Activer Entrée 1 (Polarité) / Enable Entry 1
-input bool               InpEnableEntry2     = true;        // [✔] Activer Entrée 2 (Alignement Nuage) / Enable Entry 2
+input bool               InpEnableEntry1     = true;        // Activer Entrée 1 (Polarité) / Enable Entry 1
+input bool               InpEnableEntry2     = true;        // Activer Entrée 2 (Alignement Nuage) / Enable Entry 2
 input double             InpMinSLPercent     = 0.15;        // Distance SL min (% du prix) / Min SL Dist (%)
 
 input group "=== 3. Gestion du Risque / Risk & Exits ==="
 input ENUM_STOP_MODE     InpStopMode         = STOP_POLARITY_EXTREME; // Mode de Stop / Stop Mode
 input int                InpBufferSLPoints   = 0;           // Marge ajoutée au SL (points) / SL Buffer Points
-input bool               InpUsePartial       = true;        // [✔] Activer TP1 Partiel / Enable Partial TP1
+input bool               InpUsePartial       = true;        // Activer TP1 Partiel / Enable Partial TP1
 input double             InpTP1_Ratio        = 1.0;         // Ratio R/R du TP1 / TP1 Risk-Reward Ratio
 input double             InpTP1_Percent      = 50.0;        // Pourcentage clôturé au TP1 / TP1 Closed %
-input bool               InpUseFilter81920   = false;       // [ ] Filtre tendance MM81920 / Filter MA 81920
+input bool               InpUseFilter81920   = false;       // Filtre tendance MM81920 / Filter MA 81920
 
 input group "=== 4. Alertes / Alerts ==="
 input bool               InpEnableAlerts     = true;        // Alertes sonores & pop-up / Sound & pop-up alerts
@@ -88,39 +88,43 @@ string shortName = "Paolo_PolDouble";
 // State tracking structure
 struct EngineState
 {
-   int    polarity;           // +1: Bullish, -1: Bearish, 0: Undefined
-   double currentExtreme;     // Lowest low (during sell) or Highest high (during buy)
-   double lockedSL;           // Fixed SL inherited from previous polarity extreme
-   int    cloudAlignment;     // +1: 1280 > 5120, -1: 1280 < 5120, 0: Initial
-   bool   cloudCrossOccurred; // Flag: Did 1280 cross 5120 during current polarity?
+   int      polarity;           // +1: Bullish, -1: Bearish, 0: Undefined
+   double   currentExtreme;     // Lowest low (during sell) or Highest high (during buy)
+   double   lockedSL;           // Fixed SL inherited from previous polarity extreme
+   int      cloudAlignment;     // +1: 1280 > 5120, -1: 1280 < 5120, 0: Initial
+   bool     cloudCrossOccurred; // Flag: Did 1280 cross 5120 during current polarity?
    
    // Entry 1 state
-   bool   entry1Taken;
-   int    setup1Step;         // 0: Idle, 1: Tracking High/Low (MM5 > MM20), 2: Pulled Back (Level Frozen)
-   double level1;
+   bool     entry1Taken;
+   int      setup1Step;         // 0: Idle, 1: Tracking High/Low, 2: Pulled Back (Level Frozen)
+   double   level1;
 
    // Entry 2 state
-   bool   entry2Taken;
-   int    setup2Step;         // 0: Idle, 1: Tracking, 2: Pulled Back
-   double level2;
+   bool     entry2Taken;
+   int      setup2Step;         // 0: Idle, 1: Tracking, 2: Pulled Back
+   double   level2;
    
    // Trade lifecycle tracking for projection
-   bool   t1_active;
-   double t1_entryPrice;
-   double t1_slPrice;
-   double t1_tpPrice;
-   bool   t1_tpReached;
+   bool     t1_active;
+   datetime t1_entryTime;
+   double   t1_entryPrice;
+   double   t1_slPrice;
+   double   t1_tpPrice;
+   bool     t1_tpReached;
 
-   bool   t2_active;
-   double t2_entryPrice;
-   double t2_slPrice;
-   double t2_tpPrice;
-   bool   t2_tpReached;
+   bool     t2_active;
+   datetime t2_entryTime;
+   double   t2_entryPrice;
+   double   t2_slPrice;
+   double   t2_tpPrice;
+   bool     t2_tpReached;
 };
 
-EngineState g_stateHistory[]; // Persisted bar-by-bar state
+EngineState g_stateHistory[];
 datetime lastAlertBar = 0;
 
+//+------------------------------------------------------------------+
+//| Language Initialization                                          |
 //+------------------------------------------------------------------+
 void InitLanguage()
 {
@@ -133,6 +137,8 @@ void InitLanguage()
    }
 }
 
+//+------------------------------------------------------------------+
+//| Custom indicator initialization function                         |
 //+------------------------------------------------------------------+
 int OnInit()
 {
@@ -166,6 +172,8 @@ int OnInit()
 }
 
 //+------------------------------------------------------------------+
+//| Custom indicator deinitialization function                       |
+//+------------------------------------------------------------------+
 void OnDeinit(const int reason)
 {
    IndicatorRelease(h_ma5);
@@ -177,7 +185,7 @@ void OnDeinit(const int reason)
 }
 
 //+------------------------------------------------------------------+
-//| Chart Object Drawing Helper                                      |
+//| Chart Object Helpers (Timestamp-based identifiers)               |
 //+------------------------------------------------------------------+
 void DrawMarker(string name, datetime t, double price, int arrowCode, color c, string tooltip)
 {
@@ -206,8 +214,23 @@ void DrawHLine(string name, datetime t1, datetime t2, double price, color c, ENU
       ObjectSetString(0, objName, OBJPROP_TOOLTIP, tooltip);
       ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
    }
+   else
+   {
+      ObjectSetInteger(0, objName, OBJPROP_TIME, 1, t2);
+   }
 }
 
+void UpdateHLineEnd(string name, datetime t2)
+{
+   string objName = shortName + "_" + name;
+   if(ObjectFind(0, objName) >= 0)
+   {
+      ObjectSetInteger(0, objName, OBJPROP_TIME, 1, t2);
+   }
+}
+
+//+------------------------------------------------------------------+
+//| Custom indicator iteration function                              |
 //+------------------------------------------------------------------+
 int OnCalculate(const int rates_total,
                 const int prev_calculated,
@@ -222,6 +245,12 @@ int OnCalculate(const int rates_total,
 {
    int minRequired = MathMax(InpPeriodCloud2, InpPeriodCloud1) + 20;
    if(rates_total < minRequired) return 0;
+
+   // 3. Clear existing chart objects when chart is recalculated from scratch
+   if(prev_calculated == 0)
+   {
+      ObjectsDeleteAll(0, shortName + "_");
+   }
 
    if(BarsCalculated(h_ma5) < rates_total || BarsCalculated(h_ma20) < rates_total ||
       BarsCalculated(h_ma1280) < rates_total || BarsCalculated(h_ma5120) < rates_total)
@@ -253,9 +282,8 @@ int OnCalculate(const int rates_total,
 
    for(int i = start; i < rates_total; i++)
    {
-      // Reset ribbons
       BufferPolarity[i] = 0.0;
-      BufferPolarityColor[i] = 2; // Gray
+      BufferPolarityColor[i] = 2;
 
       if(i < InpPeriodCloud2)
       {
@@ -265,15 +293,14 @@ int OnCalculate(const int rates_total,
          continue;
       }
 
-      double top = MathMax(ma1280[i], ma5120[i]);
-      double bot = MathMin(ma1280[i], ma5120[i]);
+      double top    = MathMax(ma1280[i], ma5120[i]);
+      double bot    = MathMin(ma1280[i], ma5120[i]);
       double cClose = close[i];
       double cHigh  = high[i];
       double cLow   = low[i];
       double cOpen  = open[i];
       datetime cTime = time[i];
 
-      // Retrieve state from previous closed bar
       EngineState st = (i > 0) ? g_stateHistory[i - 1] : g_stateHistory[0];
 
       // 1. Polarity Transition
@@ -281,27 +308,33 @@ int OnCalculate(const int rates_total,
       if(ma20[i] > top) st.polarity = 1;
       else if(ma20[i] < bot) st.polarity = -1;
 
-      // 2. Polarity Change & Stop Lock
-      if(st.polarity != prevPol && prevPol != 0)
+      // 4. Initial polarity initialization from 0 to +/-1
+      if(prevPol == 0 && st.polarity != 0)
       {
-         // Final exit for open positions
+         st.currentExtreme = (st.polarity == 1) ? cHigh : cLow;
+         st.cloudAlignment = (ma1280[i] > ma5120[i]) ? 1 : -1;
+         st.cloudCrossOccurred = false;
+      }
+      // 2. Polarity Change & Stop Lock
+      else if(st.polarity != prevPol && prevPol != 0)
+      {
          if(st.t1_active)
          {
-            DrawMarker(StringFormat("Exit_T1_%d", i), cTime, cClose, 251, clrDarkOrange, "Exit on Polarity Flip");
+            UpdateHLineEnd(StringFormat("SL1_%I64d", (long)st.t1_entryTime), cTime);
+            DrawMarker(StringFormat("Exit_T1_%I64d", (long)cTime), cTime, cClose, 251, clrDarkOrange, isFrench ? "Sortie T1 sur Inversion de Polarité" : "Exit T1 on Polarity Flip");
             st.t1_active = false;
          }
          if(st.t2_active)
          {
-            DrawMarker(StringFormat("Exit_T2_%d", i), cTime, cClose, 251, clrDarkOrange, "Exit on Polarity Flip");
+            UpdateHLineEnd(StringFormat("SL2_%I64d", (long)st.t2_entryTime), cTime);
+            DrawMarker(StringFormat("Exit_T2_%I64d", (long)cTime), cTime, cClose, 251, clrDarkOrange, isFrench ? "Sortie T2 sur Inversion de Polarité" : "Exit T2 on Polarity Flip");
             st.t2_active = false;
          }
 
-         // Lock stop from previous extreme
          st.lockedSL = st.currentExtreme;
          if(st.polarity == 1) st.currentExtreme = cHigh;
          else if(st.polarity == -1) st.currentExtreme = cLow;
 
-         // Reset setups
          st.entry1Taken = false;
          st.setup1Step  = 0;
          st.level1      = 0.0;
@@ -309,17 +342,14 @@ int OnCalculate(const int rates_total,
          st.setup2Step  = 0;
          st.level2      = 0.0;
 
-         // Check initial cloud alignment at polarity flip
          st.cloudAlignment = (ma1280[i] > ma5120[i]) ? 1 : -1;
          st.cloudCrossOccurred = false;
       }
       else
       {
-         // Update ongoing polarity extreme
          if(st.polarity == 1) st.currentExtreme = MathMax(st.currentExtreme, cHigh);
          else if(st.polarity == -1) st.currentExtreme = MathMin(st.currentExtreme, cLow);
 
-         // Track cloud cross during current polarity
          int currentAlign = (ma1280[i] > ma5120[i]) ? 1 : -1;
          if(currentAlign != st.cloudAlignment && st.cloudAlignment != 0)
          {
@@ -329,11 +359,9 @@ int OnCalculate(const int rates_total,
          st.cloudAlignment = currentAlign;
       }
 
-      // Display polarity ribbon
       BufferPolarity[i] = (double)st.polarity;
       BufferPolarityColor[i] = (st.polarity == 1) ? 1 : (st.polarity == -1 ? 0 : 2);
 
-      // Check Stop Mode override
       double tradeSL = st.lockedSL;
       if(InpStopMode == STOP_CLOUD_EDGE)
          tradeSL = (st.polarity == 1) ? bot : top;
@@ -344,20 +372,26 @@ int OnCalculate(const int rates_total,
          tradeSL += (st.polarity == 1) ? -pVal : pVal;
       }
 
-      // Active Filter 81920 Check
+      // 2. Active Filter 81920 Check (Blocked in both directions before ready)
       bool filterAllowed = true;
       if(InpUseFilter81920)
       {
-         if(st.polarity == 1 && cClose <= ma81920[i]) filterAllowed = false;
-         if(st.polarity == -1 && cClose >= ma81920[i]) filterAllowed = false;
+         if(i < 81920 - 1 || ma81920[i] == EMPTY_VALUE || ma81920[i] <= 0.0)
+         {
+            filterAllowed = false;
+         }
+         else
+         {
+            if(st.polarity == 1 && cClose <= ma81920[i]) filterAllowed = false;
+            if(st.polarity == -1 && cClose >= ma81920[i]) filterAllowed = false;
+         }
       }
 
-      // Direction check
       if(InpDirectionMode == DIR_BUY_ONLY && st.polarity != 1) filterAllowed = false;
       if(InpDirectionMode == DIR_SELL_ONLY && st.polarity != -1) filterAllowed = false;
 
       // ==============================================================
-      // 3. ENTRY 1 MECHANISM (Polarity Entry)
+      // ENTRY 1 MECHANISM (Polarity Entry)
       // ==============================================================
       if(InpEnableEntry1 && !st.entry1Taken && filterAllowed && tradeSL > 0.0)
       {
@@ -367,7 +401,7 @@ int OnCalculate(const int rates_total,
             else
             {
                if(ma5[i] > ma20[i] && st.setup1Step != 2) { st.setup1Step = 1; st.level1 = MathMax(st.level1, cHigh); }
-               else if(ma5[i] <= ma20[i] && st.setup1Step == 1) { st.setup1Step = 2; /* level frozen */ }
+               else if(ma5[i] <= ma20[i] && st.setup1Step == 1) { st.setup1Step = 2; }
                else if(st.setup1Step == 2 && cHigh >= st.level1)
                {
                   double entryPrice = MathMax(cOpen, st.level1);
@@ -376,23 +410,29 @@ int OnCalculate(const int rates_total,
                   {
                      st.entry1Taken   = true;
                      st.t1_active     = true;
+                     st.t1_entryTime  = cTime;
                      st.t1_entryPrice = entryPrice;
                      st.t1_slPrice    = tradeSL;
                      st.t1_tpPrice    = entryPrice + (entryPrice - tradeSL) * InpTP1_Ratio;
                      st.t1_tpReached  = false;
 
-                     DrawMarker(StringFormat("E1_Buy_%d", i), cTime, entryPrice, 233, clrLime, "Entry 1 Buy");
-                     DrawHLine(StringFormat("SL1_%d", i), cTime, cTime + PeriodSeconds(_Period)*50, tradeSL, clrRed, STYLE_DASH, 1, "SL 1");
+                     DrawMarker(StringFormat("E1_Buy_%I64d", (long)cTime), cTime, entryPrice, 233, clrLime, isFrench ? "Entrée 1 Achat" : "Entry 1 Buy");
+                     DrawHLine(StringFormat("SL1_%I64d", (long)cTime), cTime, cTime, tradeSL, clrRed, STYLE_DASH, 1, isFrench ? "Ligne Stop Loss 1" : "Stop Loss Line 1");
 
-                     if(InpEnableAlerts && cTime != lastAlertBar)
+                     // 1. Alerts only dispatched on live closed bar
+                     if(InpEnableAlerts && i == rates_total - 1 && prev_calculated > 0 && cTime != lastAlertBar)
                      {
                         lastAlertBar = cTime;
-                        string msg = StringFormat("🚀 [%s] [%s] Double Polarity Entry 1 BUY @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits));
+                        string msg = isFrench
+                           ? StringFormat("🚀 [%s] [%s] Double Polarité Entrée 1 ACHAT @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits))
+                           : StringFormat("🚀 [%s] [%s] Double Polarity Entry 1 BUY @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits));
                         Alert(msg);
                         if(InpEnablePush) SendNotification(msg);
                      }
                   }
+                  // 6. Reset level1 and step even if min SL distance was rejected
                   st.setup1Step = 0;
+                  st.level1     = 0.0;
                }
             }
          }
@@ -402,7 +442,7 @@ int OnCalculate(const int rates_total,
             else
             {
                if(ma5[i] < ma20[i] && st.setup1Step != 2) { st.setup1Step = 1; st.level1 = (st.level1 == 0.0) ? cLow : MathMin(st.level1, cLow); }
-               else if(ma5[i] >= ma20[i] && st.setup1Step == 1) { st.setup1Step = 2; /* level frozen */ }
+               else if(ma5[i] >= ma20[i] && st.setup1Step == 1) { st.setup1Step = 2; }
                else if(st.setup1Step == 2 && cLow <= st.level1 && st.level1 > 0.0)
                {
                   double entryPrice = MathMin(cOpen, st.level1);
@@ -411,30 +451,34 @@ int OnCalculate(const int rates_total,
                   {
                      st.entry1Taken   = true;
                      st.t1_active     = true;
+                     st.t1_entryTime  = cTime;
                      st.t1_entryPrice = entryPrice;
                      st.t1_slPrice    = tradeSL;
                      st.t1_tpPrice    = entryPrice - (tradeSL - entryPrice) * InpTP1_Ratio;
                      st.t1_tpReached  = false;
 
-                     DrawMarker(StringFormat("E1_Sell_%d", i), cTime, entryPrice, 234, clrCrimson, "Entry 1 Sell");
-                     DrawHLine(StringFormat("SL1_%d", i), cTime, cTime + PeriodSeconds(_Period)*50, tradeSL, clrRed, STYLE_DASH, 1, "SL 1");
+                     DrawMarker(StringFormat("E1_Sell_%I64d", (long)cTime), cTime, entryPrice, 234, clrCrimson, isFrench ? "Entrée 1 Vente" : "Entry 1 Sell");
+                     DrawHLine(StringFormat("SL1_%I64d", (long)cTime), cTime, cTime, tradeSL, clrRed, STYLE_DASH, 1, isFrench ? "Ligne Stop Loss 1" : "Stop Loss Line 1");
 
-                     if(InpEnableAlerts && cTime != lastAlertBar)
+                     if(InpEnableAlerts && i == rates_total - 1 && prev_calculated > 0 && cTime != lastAlertBar)
                      {
                         lastAlertBar = cTime;
-                        string msg = StringFormat("🔻 [%s] [%s] Double Polarity Entry 1 SELL @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits));
+                        string msg = isFrench
+                           ? StringFormat("🔻 [%s] [%s] Double Polarité Entrée 1 VENTE @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits))
+                           : StringFormat("🔻 [%s] [%s] Double Polarity Entry 1 SELL @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits));
                         Alert(msg);
                         if(InpEnablePush) SendNotification(msg);
                      }
                   }
                   st.setup1Step = 0;
+                  st.level1     = 0.0;
                }
             }
          }
       }
 
       // ==============================================================
-      // 4. ENTRY 2 MECHANISM (Cloud Alignment Cross)
+      // ENTRY 2 MECHANISM (Cloud Alignment Cross)
       // ==============================================================
       if(InpEnableEntry2 && !st.entry2Taken && st.cloudCrossOccurred && filterAllowed && tradeSL > 0.0)
       {
@@ -448,16 +492,34 @@ int OnCalculate(const int rates_total,
                else if(st.setup2Step == 2 && cHigh >= st.level2)
                {
                   double entryPrice = MathMax(cOpen, st.level2);
-                  st.entry2Taken   = true;
-                  st.t2_active     = true;
-                  st.t2_entryPrice = entryPrice;
-                  st.t2_slPrice    = tradeSL;
-                  st.t2_tpPrice    = entryPrice + (entryPrice - tradeSL) * InpTP1_Ratio;
-                  st.t2_tpReached  = false;
+                  double slDist = MathAbs(entryPrice - tradeSL);
+                  // 5. Check min SL percent for Entry 2 as well
+                  if(slDist / entryPrice >= (InpMinSLPercent / 100.0))
+                  {
+                     st.entry2Taken   = true;
+                     st.t2_active     = true;
+                     st.t2_entryTime  = cTime;
+                     st.t2_entryPrice = entryPrice;
+                     st.t2_slPrice    = tradeSL;
+                     st.t2_tpPrice    = entryPrice + (entryPrice - tradeSL) * InpTP1_Ratio;
+                     st.t2_tpReached  = false;
 
-                  DrawMarker(StringFormat("E2_Buy_%d", i), cTime, entryPrice, 221, clrAqua, "Entry 2 Buy (Cloud Alignment)");
-                  DrawHLine(StringFormat("SL2_%d", i), cTime, cTime + PeriodSeconds(_Period)*50, tradeSL, clrRed, STYLE_DOT, 1, "SL 2");
+                     DrawMarker(StringFormat("E2_Buy_%I64d", (long)cTime), cTime, entryPrice, 221, clrAqua, isFrench ? "Entrée 2 Achat (Alignement Nuage)" : "Entry 2 Buy (Cloud Alignment)");
+                     DrawHLine(StringFormat("SL2_%I64d", (long)cTime), cTime, cTime, tradeSL, clrRed, STYLE_DOT, 1, isFrench ? "Ligne Stop Loss 2" : "Stop Loss Line 2");
+
+                     // 1. Alert for Entry 2 Buy added
+                     if(InpEnableAlerts && i == rates_total - 1 && prev_calculated > 0 && cTime != lastAlertBar)
+                     {
+                        lastAlertBar = cTime;
+                        string msg = isFrench
+                           ? StringFormat("🚀 [%s] [%s] Double Polarité Entrée 2 ACHAT (Alignement Nuage) @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits))
+                           : StringFormat("🚀 [%s] [%s] Double Polarity Entry 2 BUY (Cloud Alignment) @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits));
+                        Alert(msg);
+                        if(InpEnablePush) SendNotification(msg);
+                     }
+                  }
                   st.setup2Step = 0;
+                  st.level2     = 0.0;
                }
             }
          }
@@ -471,58 +533,78 @@ int OnCalculate(const int rates_total,
                else if(st.setup2Step == 2 && cLow <= st.level2 && st.level2 > 0.0)
                {
                   double entryPrice = MathMin(cOpen, st.level2);
-                  st.entry2Taken   = true;
-                  st.t2_active     = true;
-                  st.t2_entryPrice = entryPrice;
-                  st.t2_slPrice    = tradeSL;
-                  st.t2_tpPrice    = entryPrice - (tradeSL - entryPrice) * InpTP1_Ratio;
-                  st.t2_tpReached  = false;
+                  double slDist = MathAbs(entryPrice - tradeSL);
+                  if(slDist / entryPrice >= (InpMinSLPercent / 100.0))
+                  {
+                     st.entry2Taken   = true;
+                     st.t2_active     = true;
+                     st.t2_entryTime  = cTime;
+                     st.t2_entryPrice = entryPrice;
+                     st.t2_slPrice    = tradeSL;
+                     st.t2_tpPrice    = entryPrice - (tradeSL - entryPrice) * InpTP1_Ratio;
+                     st.t2_tpReached  = false;
 
-                  DrawMarker(StringFormat("E2_Sell_%d", i), cTime, entryPrice, 222, clrMagenta, "Entry 2 Sell (Cloud Alignment)");
-                  DrawHLine(StringFormat("SL2_%d", i), cTime, cTime + PeriodSeconds(_Period)*50, tradeSL, clrRed, STYLE_DOT, 1, "SL 2");
+                     DrawMarker(StringFormat("E2_Sell_%I64d", (long)cTime), cTime, entryPrice, 222, clrMagenta, isFrench ? "Entrée 2 Vente (Alignement Nuage)" : "Entry 2 Sell (Cloud Alignment)");
+                     DrawHLine(StringFormat("SL2_%I64d", (long)cTime), cTime, cTime, tradeSL, clrRed, STYLE_DOT, 1, isFrench ? "Ligne Stop Loss 2" : "Stop Loss Line 2");
+
+                     // 1. Alert for Entry 2 Sell added
+                     if(InpEnableAlerts && i == rates_total - 1 && prev_calculated > 0 && cTime != lastAlertBar)
+                     {
+                        lastAlertBar = cTime;
+                        string msg = isFrench
+                           ? StringFormat("🔻 [%s] [%s] Double Polarité Entrée 2 VENTE (Alignement Nuage) @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits))
+                           : StringFormat("🔻 [%s] [%s] Double Polarity Entry 2 SELL (Cloud Alignment) @ %s | SL: %s", _Symbol, EnumToString(_Period), DoubleToString(entryPrice, _Digits), DoubleToString(tradeSL, _Digits));
+                        Alert(msg);
+                        if(InpEnablePush) SendNotification(msg);
+                     }
+                  }
                   st.setup2Step = 0;
+                  st.level2     = 0.0;
                }
             }
          }
       }
 
-      // Check Exits & Stops on Trade 1
+      // Check Exits & Stops on Trade 1 (7. Update SL line end to current candle)
       if(st.t1_active)
       {
+         UpdateHLineEnd(StringFormat("SL1_%I64d", (long)st.t1_entryTime), cTime);
+
          if((st.polarity == 1 && cLow <= st.t1_slPrice) || (st.polarity == -1 && cHigh >= st.t1_slPrice))
          {
-            DrawMarker(StringFormat("HitSL_T1_%d", i), cTime, st.t1_slPrice, 251, clrRed, "Trade 1 Stop Loss Hit");
+            DrawMarker(StringFormat("HitSL_T1_%I64d", (long)cTime), cTime, st.t1_slPrice, 251, clrRed, isFrench ? "Stop Loss 1 Touché" : "Trade 1 Stop Loss Hit");
             st.t1_active = false;
          }
          else if(InpUsePartial && !st.t1_tpReached)
          {
             if((st.polarity == 1 && cHigh >= st.t1_tpPrice) || (st.polarity == -1 && cLow <= st.t1_tpPrice))
             {
-               DrawMarker(StringFormat("TP1_T1_%d", i), cTime, st.t1_tpPrice, 217, clrYellow, "TP1 Partial Hit");
+               DrawMarker(StringFormat("TP1_T1_%I64d", (long)cTime), cTime, st.t1_tpPrice, 217, clrYellow, isFrench ? "Objectif Partiel TP1 Touché" : "TP1 Partial Hit");
                st.t1_tpReached = true;
             }
          }
       }
 
-      // Check Exits & Stops on Trade 2
+      // Check Exits & Stops on Trade 2 (7. Update SL line end to current candle)
       if(st.t2_active)
       {
+         UpdateHLineEnd(StringFormat("SL2_%I64d", (long)st.t2_entryTime), cTime);
+
          if((st.polarity == 1 && cLow <= st.t2_slPrice) || (st.polarity == -1 && cHigh >= st.t2_slPrice))
          {
-            DrawMarker(StringFormat("HitSL_T2_%d", i), cTime, st.t2_slPrice, 251, clrRed, "Trade 2 Stop Loss Hit");
+            DrawMarker(StringFormat("HitSL_T2_%I64d", (long)cTime), cTime, st.t2_slPrice, 251, clrRed, isFrench ? "Stop Loss 2 Touché" : "Trade 2 Stop Loss Hit");
             st.t2_active = false;
          }
          else if(InpUsePartial && !st.t2_tpReached)
          {
             if((st.polarity == 1 && cHigh >= st.t2_tpPrice) || (st.polarity == -1 && cLow <= st.t2_tpPrice))
             {
-               DrawMarker(StringFormat("TP1_T2_%d", i), cTime, st.t2_tpPrice, 217, clrYellow, "TP1 Partial Hit");
+               DrawMarker(StringFormat("TP1_T2_%I64d", (long)cTime), cTime, st.t2_tpPrice, 217, clrYellow, isFrench ? "Objectif Partiel TP1 Touché" : "TP1 Partial Hit");
                st.t2_tpReached = true;
             }
          }
       }
 
-      // Persist state for closed bars
       g_stateHistory[i] = st;
    }
 
