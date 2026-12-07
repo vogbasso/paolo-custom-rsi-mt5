@@ -14,7 +14,7 @@ A professional suite of quantitative trading indicators for MetaTrader 5 (MT5), 
 | Indicator | Role & Strategy | Documentation | Status |
 | :--- | :--- | :---: | :---: |
 | **Paolo Custom RSI** | Relative Strength Index with dynamic cloud fills, real-time trading hours RVOL telemetry, and full-cycle breakout signals. | [Read Docs](docs/Paolo_Custom_RSI.md) | [MQL5 CodeBase Pending](https://www.mql5.com/en/users/vogelpaolo) |
-| **Paolo Polarity Double** | Trend following & breakout engine on 2 long-term MAs (1280 / 5120 Cloud). Tracks polarity extremes and execution pullbacks. | [Read Docs](docs/Paolo_Polarity_Double.md) | Quantitative Core |
+| **Paolo Polarity Double** | Trend following & breakout engine on 2 long-term MAs (1280 / 5120 Cloud). Tracks polarity extremes, dynamic stop losses, and execution pullbacks. | [Read Docs](docs/Paolo_Polarity_Double.md) | Quantitative Core |
 | **Paolo Polarity Triple** | 3-MA Polarity suite (320 intermediate filter + 1280 / 5120 Cloud). Multi-horizon momentum with strict pullback entries. | [Read Docs](docs/Paolo_Polarity_Triple.md) | Quantitative Core |
 
 ---
@@ -32,8 +32,8 @@ A professional suite of quantitative trading indicators for MetaTrader 5 (MT5), 
 * **Author & Lead Developer**: **Vogel Sessien Paolo BASSO**
 * **MQL5 Community Profile**: [vogelpaolo](https://www.mql5.com/en/users/vogelpaolo)
 * **GitHub Profile**: [@vogbasso](https://github.com/vogbasso)
-* **Official Repository**: [paolo-mt5-indicators](https://github.com/vogbasso/paolo-custom-rsi-mt5)
-* **Legal Copyright**: © 2026 Vogel Sessien Paolo BASSO. All rights reserved.
+* **Official Repository**: [paolo-mt5-indicators](https://github.com/vogbasso/paolo-mt5-indicators)
+* **Legal Copyright**: © 2026 Vogel Sessien Paolo BASSO — MIT License
 
 ---
 
