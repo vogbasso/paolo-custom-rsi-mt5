@@ -43,12 +43,22 @@ enum ENUM_APP_LANG
 };
 
 //+------------------------------------------------------------------+
+//| Ribbon Trend Calculation Mode                                    |
+//+------------------------------------------------------------------+
+enum ENUM_TREND_MODE
+{
+   TREND_STRICT = 0, // Alignement strict / Strict alignment
+   TREND_FLEX   = 1  // Tendance souple / Flexible trend
+};
+
+//+------------------------------------------------------------------+
 //| Input Parameters                                                 |
 //+------------------------------------------------------------------+
 input group "=== 0. Langue / Language ==="
 input ENUM_APP_LANG      InpLanguage            = LANG_AUTO;    // Langue / Language (Auto/EN/FR)
 
 input group "=== 1. Moyennes Mobiles / Moving Averages ==="
+input ENUM_TREND_MODE    InpTrendMode           = TREND_STRICT; // Mode du ruban / Ribbon mode
 input int                InpMA1                 = 80;           // Période MM 1 / MA 1 Period
 input int                InpMA2                 = 320;          // Période MM 2 / MA 2 Period
 input int                InpMA3                 = 1280;         // Période MM 3 / MA 3 Period
@@ -92,6 +102,25 @@ bool     isFrench = false;
 bool     firstRun = true;
 datetime lastAlertTime = 0;
 string   objPrefix = "";
+
+//+------------------------------------------------------------------+
+//| Centralized Trend Evaluation Logic                               |
+//+------------------------------------------------------------------+
+bool IsBull(double a1, double a2, double a3, double a4)
+{
+   if(InpTrendMode == TREND_STRICT)
+      return (a1 > a2 && a2 > a3 && a3 > a4);
+   else // TREND_FLEX: MA1 > all, MA2 > MA4, MA3 > MA4 (order between MA2 & MA3 is free)
+      return (a1 > a2 && a1 > a3 && a1 > a4 && a2 > a4 && a3 > a4);
+}
+
+bool IsBear(double a1, double a2, double a3, double a4)
+{
+   if(InpTrendMode == TREND_STRICT)
+      return (a1 < a2 && a2 < a3 && a3 < a4);
+   else // TREND_FLEX: MA1 < all, MA2 < MA4, MA3 < MA4 (order between MA2 & MA3 is free)
+      return (a1 < a2 && a1 < a3 && a1 < a4 && a2 < a4 && a3 < a4);
+}
 
 //+------------------------------------------------------------------+
 //| Language Detection                                               |
@@ -194,8 +223,9 @@ int OnInit()
                      : "Warning: Moving average periods are not strictly ascending (MA1 < MA2 < MA3 < MA4).");
    }
 
-   // Unique instance prefix based on exact parameters
-   objPrefix = StringFormat("PMA_%d_%d_%d_%d_", InpMA1, InpMA2, InpMA3, InpMA4);
+   // Unique instance prefix based on mode and parameters
+   string modeLetter = (InpTrendMode == TREND_STRICT) ? "S" : "F";
+   objPrefix = StringFormat("PMA_%s_%d_%d_%d_%d_", modeLetter, InpMA1, InpMA2, InpMA3, InpMA4);
 
    SetIndexBuffer(0, BufferRibbon,       INDICATOR_DATA);
    SetIndexBuffer(1, BufferColors,       INDICATOR_COLOR_INDEX);
@@ -232,7 +262,9 @@ int OnInit()
 
    IndicatorSetInteger(INDICATOR_LEVELS, 0);
 
-   string shortName = StringFormat("Paolo MA Alignment (%d/%d/%d/%d)", InpMA1, InpMA2, InpMA3, InpMA4);
+   // Short name including calculation mode
+   string modeTag = (InpTrendMode == TREND_STRICT) ? "Strict" : (isFrench ? "Souple" : "Flex");
+   string shortName = StringFormat("Paolo MA Alignment [%s] (%d/%d/%d/%d)", modeTag, InpMA1, InpMA2, InpMA3, InpMA4);
    IndicatorSetString(INDICATOR_SHORTNAME, shortName);
 
    PlotIndexSetString(0, PLOT_LABEL, isFrench ? "Ruban d'Alignement" : "Alignment Ribbon");
@@ -329,7 +361,7 @@ int OnCalculate(const int rates_total,
       BufferCross1280[i]    = EMPTY_VALUE;
       BufferContinuation[i] = EMPTY_VALUE;
 
-      // Grouped cleanup of the 3 candle objects for recalculated bar
+      // Clean existing candle marker on current bar
       if(InpShowOnPrice && prev_calculated > 0)
       {
          string baseName = objPrefix + IntegerToString((long)time[i]);
@@ -350,8 +382,9 @@ int OnCalculate(const int rates_total,
 
       BufferRibbon[i] = 1.0;
 
-      bool isBull_i = (ma1[k] > ma2[k] && ma2[k] > ma3[k] && ma3[k] > ma4[k]);
-      bool isBear_i = (ma1[k] < ma2[k] && ma2[k] < ma3[k] && ma3[k] < ma4[k]);
+      // Centralized trend calculation (Strict or Flex mode)
+      bool isBull_i = IsBull(ma1[k], ma2[k], ma3[k], ma4[k]);
+      bool isBear_i = IsBear(ma1[k], ma2[k], ma3[k], ma4[k]);
 
       if(isBull_i)      BufferColors[i] = 0; // Green
       else if(isBear_i) BufferColors[i] = 1; // Red
@@ -367,8 +400,8 @@ int OnCalculate(const int rates_total,
       int k_prev = i - 1 - base_idx;
       if(k_prev < 0) k_prev = 0;
 
-      bool isBull_prev = (ma1[k_prev] > ma2[k_prev] && ma2[k_prev] > ma3[k_prev] && ma3[k_prev] > ma4[k_prev]);
-      bool isBear_prev = (ma1[k_prev] < ma2[k_prev] && ma2[k_prev] < ma3[k_prev] && ma3[k_prev] < ma4[k_prev]);
+      bool isBull_prev = IsBull(ma1[k_prev], ma2[k_prev], ma3[k_prev], ma4[k_prev]);
+      bool isBear_prev = IsBear(ma1[k_prev], ma2[k_prev], ma3[k_prev], ma4[k_prev]);
 
       // Trend definition based on MA3 vs MA4 (1280 vs 5120)
       int trend_i    = (ma3[k] > ma4[k]) ? 1 : ((ma3[k] < ma4[k]) ? -1 : 0);
@@ -505,24 +538,40 @@ int OnCalculate(const int rates_total,
             if(colorNow == 0) // Bullish
             {
                bool isCross = (ma3[k_closed_prev] <= ma4[k_closed_prev]);
-               msg = isFrench
-                  ? StringFormat("🟢 [%s] [%s] Alignement 4MM HAUSSIER strict — %s",
-                                 _Symbol, EnumToString(_Period),
-                                 isCross ? "complété par le croisement 1280" : "continuation")
-                  : StringFormat("🟢 [%s] [%s] Strict Bullish 4-MA Alignment — %s",
-                                 _Symbol, EnumToString(_Period),
-                                 isCross ? "completed by 1280 cross" : "continuation");
+               string typeStr = isCross ? (isFrench ? "complété par le croisement 1280" : "completed by 1280 cross")
+                                        : (isFrench ? "continuation" : "continuation");
+
+               if(InpTrendMode == TREND_STRICT)
+               {
+                  msg = isFrench
+                     ? StringFormat("🟢 [%s] [%s] Alignement 4MM HAUSSIER strict — %s", _Symbol, EnumToString(_Period), typeStr)
+                     : StringFormat("🟢 [%s] [%s] Strict Bullish 4-MA Alignment — %s", _Symbol, EnumToString(_Period), typeStr);
+               }
+               else // TREND_FLEX
+               {
+                  msg = isFrench
+                     ? StringFormat("🟢 [%s] [%s] Tendance HAUSSIÈRE (mode souple) — %s", _Symbol, EnumToString(_Period), typeStr)
+                     : StringFormat("🟢 [%s] [%s] Bullish Trend (Flexible Mode) — %s", _Symbol, EnumToString(_Period), typeStr);
+               }
             }
             else if(colorNow == 1) // Bearish
             {
                bool isCross = (ma3[k_closed_prev] >= ma4[k_closed_prev]);
-               msg = isFrench
-                  ? StringFormat("🔴 [%s] [%s] Alignement 4MM BAISSIER strict — %s",
-                                 _Symbol, EnumToString(_Period),
-                                 isCross ? "complété par le croisement 1280" : "continuation")
-                  : StringFormat("🔴 [%s] [%s] Strict Bearish 4-MA Alignment — %s",
-                                 _Symbol, EnumToString(_Period),
-                                 isCross ? "completed by 1280 cross" : "continuation");
+               string typeStr = isCross ? (isFrench ? "complété par le croisement 1280" : "completed by 1280 cross")
+                                        : (isFrench ? "continuation" : "continuation");
+
+               if(InpTrendMode == TREND_STRICT)
+               {
+                  msg = isFrench
+                     ? StringFormat("🔴 [%s] [%s] Alignement 4MM BAISSIER strict — %s", _Symbol, EnumToString(_Period), typeStr)
+                     : StringFormat("🔴 [%s] [%s] Strict Bearish 4-MA Alignment — %s", _Symbol, EnumToString(_Period), typeStr);
+               }
+               else // TREND_FLEX
+               {
+                  msg = isFrench
+                     ? StringFormat("🔴 [%s] [%s] Tendance BAISSIÈRE (mode souple) — %s", _Symbol, EnumToString(_Period), typeStr)
+                     : StringFormat("🔴 [%s] [%s] Bearish Trend (Flexible Mode) — %s", _Symbol, EnumToString(_Period), typeStr);
+               }
             }
 
             if(msg != "")

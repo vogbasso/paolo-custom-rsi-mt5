@@ -9,17 +9,23 @@
 
 ## 🇬🇧 English
 
-A visual regime indicator for MetaTrader 5 that tracks strict moving average cascading across 4 distinct horizons (`80` / `320` / `1280` / `5120`).
+A visual regime indicator for MetaTrader 5 that tracks moving average cascading across 4 distinct horizons (`80` / `320` / `1280` / `5120`), offering both **Strict Alignment** and **Flexible Trend** calculation modes.
 
 It renders an uncluttered colored ribbon in a compact subwindow:
-* 🟢 **Green (Bullish)**: Strict hierarchical alignment (`MA1 > MA2 > MA3 > MA4`).
-* 🔴 **Red (Bearish)**: Strict inverse alignment (`MA1 < MA2 < MA3 < MA4`).
-* 🟠 **Orange (Neutral / Transition)**: Any non-strict or consolidating structure.
+* 🟢 **Green (Bullish)**: Hierarchy confirmed (Strict or Flexible mode).
+* 🔴 **Red (Bearish)**: Inverse hierarchy confirmed (Strict or Flexible mode).
+* 🟠 **Orange (Neutral / Transition)**: Any non-aligned structure.
+
+### 🔄 Flexible Trend Mode (`TREND_FLEX`)
+In flexible mode, the strict hierarchy between MA2 (320) and MA3 (1280) is relaxed:
+* **Bullish**: MA1 > MA2, MA1 > MA3, MA1 > MA4 (MA80 above all others) **AND** MA2 > MA4, MA3 > MA4 (both MA320 and MA1280 above MA5120). The relative order between MA320 and MA1280 is free.
+* **Bearish**: MA1 < MA2, MA1 < MA3, MA1 < MA4 (MA80 below all others) **AND** MA2 < MA4, MA3 < MA4 (both MA320 and MA1280 below MA5120). The relative order between MA320 and MA1280 is free.
+* **Neutral**: Any other condition turns the ribbon orange.
 
 ### 🏹 Alignment Start Markers (Subwindow & Main Chart)
-Displays an instant visual cue on the very first bar of any strict alignment, in the subwindow (value: 1.2) and with high-visibility markers on the candle chart:
+Displays an instant visual cue on the very first bar of any trend regime, in the subwindow (value: 1.2) and with high-visibility markers on the candle chart:
 * 🔷 **1280 Cross (Wingdings 117 Diamond, DodgerBlue)**: Triggered when MA3 (1280) crossed MA4 (5120) on that bar to complete the alignment. Displayed with a `"1280"` text label and a dotted vertical line.
-* 🔘 **Continuation (Wingdings 159 Circle, Magenta)**: Triggered when MA3 was already on the correct side of MA4 at `i-1`. Displayed with a `"CONT"` text label and a dotted vertical line. Highly visible on both light and dark backgrounds.
+* 🔘 **Continuation (Wingdings 159 Circle, Magenta)**: Triggered when MA3 was already on the correct side of MA4 at `i-1`. Displayed with a `"CONT"` text label and a dotted vertical line.
 
 Markers can also be displayed on the candle chart (below the candle for bullish, above for bearish).
 
@@ -28,6 +34,7 @@ Markers can also be displayed on the candle chart (below the candle for bullish,
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `InpLanguage` | `ENUM_APP_LANG` | `LANG_AUTO` | Auto-detect, English, or Français |
+| `InpTrendMode` | `ENUM_TREND_MODE`| `TREND_STRICT` | Ribbon mode: Strict alignment or Flexible trend |
 | `InpMA1` | `int` | `80` | Moving Average 1 period (80) |
 | `InpMA2` | `int` | `320` | Moving Average 2 period (320) |
 | `InpMA3` | `int` | `1280` | Moving Average 3 period (1280) |
@@ -51,27 +58,27 @@ Markers can also be displayed on the candle chart (below the candle for bullish,
 | `InpAlertOnChange`| `bool` | `false` | Alert when entering Bullish or Bearish alignment |
 | `InpEnablePush` | `bool` | `false` | Mobile push notifications |
 
-### 📈 Trading Logic & Rules
-
-1. **Hierarchy Check**: Evaluated incrementally from bar to bar. Past bars are fixed and immutable.
-2. **First of Trend Filter**: When `InpOnlyFirstOfTrend = true`, only the first alignment following each MA3/MA4 cross is marked.
-3. **Alerts**: Evaluated strictly on the newly closed bar (`rates_total - 2`) when `InpAlertOnChange` is enabled, specifying whether the transition was completed by a 1280 cross or continuation. Zero startup spam.
-
 ---
 
 ## 🇫🇷 Français
 
-Un indicateur visuel de régime de marché pour MetaTrader 5 mesurant l'alignement strict de 4 moyennes mobiles multi-horizons (`80` / `320` / `1280` / `5120`).
+Un indicateur visuel de régime de marché pour MetaTrader 5 mesurant l'alignement de 4 moyennes mobiles multi-horizons (`80` / `320` / `1280` / `5120`), proposant un mode **Alignement Strict** et un mode **Tendance Souple**.
 
 Il affiche un ruban de couleur épuré dans une sous-fenêtre dédiée :
-* 🟢 **Vert (Haussier)** : Alignement hiérarchique strict (`MA1 > MA2 > MA3 > MA4`).
-* 🔴 **Rouge (Baissier)** : Alignement inverse strict (`MA1 < MA2 < MA3 < MA4`).
+* 🟢 **Vert (Haussier)** : Alignement hiérarchique confirmé (mode Strict ou Souple).
+* 🔴 **Rouge (Baissier)** : Alignement inverse confirmé (mode Strict ou Souple).
 * 🟠 **Orange (Neutre / Transition)** : Toute situation intermédiaire ou de consolidation.
 
+### 🔄 Mode Tendance Souple (`TREND_FLEX`)
+En mode souple, l'ordre hiérarchique strict entre la MM320 et la MM1280 est libéré :
+* **Haussier** : MM80 au-dessus des 3 autres (MM320, MM1280, MM5120) **ET** MM320 et MM1280 toutes deux au-dessus de la MM5120. L'ordre entre MM320 et MM1280 est libre.
+* **Baissier** : MM80 en dessous des 3 autres **ET** MM320 et MM1280 toutes deux en dessous de la MM5120. L'ordre entre MM320 et MM1280 est libre.
+* **Neutre** : Toute autre configuration colore le ruban en orange.
+
 ### 🏹 Marqueurs de Début d'Alignement (Sous-fenêtre & Graphique Principal)
-Permet d'identifier d'un coup d'œil la nature du démarrage d'une phase stricte, dans la sous-fenêtre (valeur : 1.2) et directement sur les bougies avec haute visibilité :
-* 🔷 **Croisement 1280 (Losange Wingdings 117, DodgerBlue)** : L'alignement a été complété sur cette barre par le croisement MM1280 / MM5120. Accompagné de l'étiquette `"1280"` et d'une ligne verticale pointillée.
-* 🔘 **Continuation (Cercle Wingdings 159, Magenta)** : La MM1280 était déjà du bon côté de la MM5120 à `i-1`. Accompagné de l'étiquette `"CONT"` et d'une ligne verticale pointillée. Parfaitement visible sur fond clair comme sur fond sombre.
+Permet d'identifier d'un coup d'œil la nature du démarrage d'une phase de tendance, dans la sous-fenêtre (valeur : 1.2) et directement sur les bougies :
+* 🔷 **Croisement 1280 (Losange Wingdings 117, DodgerBlue)** : Complété sur cette barre par le croisement MM1280 / MM5120, avec étiquette `"1280"` et ligne verticale pointillée.
+* 🔘 **Continuation (Cercle Wingdings 159, Magenta)** : La MM1280 était déjà du bon côté de la MM5120 à `i-1`, avec étiquette `"CONT"` et ligne verticale pointillée.
 
 Les marqueurs peuvent aussi être affichés sur le graphique des bougies (sous la bougie en haussier, au-dessus en baissier).
 
@@ -80,6 +87,7 @@ Les marqueurs peuvent aussi être affichés sur le graphique des bougies (sous l
 | Paramètre | Type | Défaut | Description |
 | :--- | :--- | :--- | :--- |
 | `InpLanguage` | `ENUM_APP_LANG` | `LANG_AUTO` | Détection automatique, English ou Français |
+| `InpTrendMode` | `ENUM_TREND_MODE`| `TREND_STRICT` | Mode du ruban : Alignement strict ou Tendance souple |
 | `InpMA1` | `int` | `80` | Période de la moyenne 1 (80) |
 | `InpMA2` | `int` | `320` | Période de la moyenne 2 (320) |
 | `InpMA3` | `int` | `1280` | Période de la moyenne 3 (1280) |
