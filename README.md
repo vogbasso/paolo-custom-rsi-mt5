@@ -16,6 +16,7 @@ A professional suite of quantitative trading indicators for MetaTrader 5 (MT5), 
 | **Paolo Custom RSI** | Relative Strength Index with dynamic cloud fills, real-time trading hours RVOL telemetry, and full-cycle breakout signals. | [Read Docs](docs/Paolo_Custom_RSI.md) | [MQL5 CodeBase Pending](https://www.mql5.com/en/users/vogelpaolo) |
 | **Paolo Polarity Double** | Trend following & breakout engine on 2 long-term MAs (1280 / 5120 Cloud). Tracks polarity extremes, dynamic stop losses, and execution pullbacks. | [Read Docs](docs/Paolo_Polarity_Double.md) | Quantitative Core |
 | **Paolo Polarity Triple** | 3-MA Polarity suite (320 intermediate filter + 1280 / 5120 Cloud). Multi-horizon momentum with strict pullback entries. | [Read Docs](docs/Paolo_Polarity_Triple.md) | Quantitative Core |
+| **Paolo MA Alignment** | 4-Moving-Average cascading ribbon (80 / 320 / 1280 / 5120). Displays strict bullish (green), strict bearish (red), or neutral (orange) regime. | [Read Docs](docs/Paolo_MA_Alignment.md) | Quantitative Core |
 
 ---
 
