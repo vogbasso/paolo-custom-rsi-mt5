@@ -66,7 +66,7 @@ input group "=== 3. Marqueurs de Début / Start Markers ==="
 input bool               InpShowStartMarks   = true;         // Afficher les marqueurs de début / Show start markers
 input bool               InpOnlyFirstOfTrend = false;        // Premier de la tendance uniquement / First of trend only
 input color              InpColorCross       = clrDodgerBlue;// Couleur croisement 1280 / 1280 cross color
-input color              InpColorCont        = clrWhite;     // Couleur continuation / Continuation color
+input color              InpColorCont        = clrDarkGray;  // Couleur continuation / Continuation color (visible light & dark)
 
 input group "=== 4. Alertes / Alerts ==="
 input bool               InpAlertOnChange    = false;        // Alerte sur changement d'alignement / Alert on change
@@ -229,10 +229,11 @@ int OnCalculate(const int rates_total,
    ArraySetAsSeries(ma3, false);
    ArraySetAsSeries(ma4, false);
 
-   if(CopyBuffer(h_ma1, 0, 0, to_copy, ma1) <= 0) return 0;
-   if(CopyBuffer(h_ma2, 0, 0, to_copy, ma2) <= 0) return 0;
-   if(CopyBuffer(h_ma3, 0, 0, to_copy, ma3) <= 0) return 0;
-   if(CopyBuffer(h_ma4, 0, 0, to_copy, ma4) <= 0) return 0;
+   // 2. Strict check: ensure exact count was copied to avoid index shifts
+   if(CopyBuffer(h_ma1, 0, 0, to_copy, ma1) != to_copy) return 0;
+   if(CopyBuffer(h_ma2, 0, 0, to_copy, ma2) != to_copy) return 0;
+   if(CopyBuffer(h_ma3, 0, 0, to_copy, ma3) != to_copy) return 0;
+   if(CopyBuffer(h_ma4, 0, 0, to_copy, ma4) != to_copy) return 0;
 
    int base_idx = rates_total - to_copy;
 
@@ -249,36 +250,44 @@ int OnCalculate(const int rates_total,
          continue;
       }
 
-      int k      = i - base_idx;
-      int k_prev = (i > 0) ? (i - 1 - base_idx) : 0;
-      if(k_prev < 0) k_prev = 0;
+      int k = i - base_idx;
 
       BufferRibbon[i] = 1.0;
 
-      bool isBull_i    = (ma1[k] > ma2[k] && ma2[k] > ma3[k] && ma3[k] > ma4[k]);
-      bool isBear_i    = (ma1[k] < ma2[k] && ma2[k] < ma3[k] && ma3[k] < ma4[k]);
-
-      bool isBull_prev = (i > 0) ? (ma1[k_prev] > ma2[k_prev] && ma2[k_prev] > ma3[k_prev] && ma3[k_prev] > ma4[k_prev]) : false;
-      bool isBear_prev = (i > 0) ? (ma1[k_prev] < ma2[k_prev] && ma2[k_prev] < ma3[k_prev] && ma3[k_prev] < ma4[k_prev]) : false;
+      bool isBull_i = (ma1[k] > ma2[k] && ma2[k] > ma3[k] && ma3[k] > ma4[k]);
+      bool isBear_i = (ma1[k] < ma2[k] && ma2[k] < ma3[k] && ma3[k] < ma4[k]);
 
       if(isBull_i)      BufferColors[i] = 0; // Green
       else if(isBear_i) BufferColors[i] = 1; // Red
       else              BufferColors[i] = 2; // Orange
 
+      // 1. For i == maxMA - 1, i - 1 has no valid MA4: ribbon only, no marker, reset flag
+      if(i < maxMA)
+      {
+         BufferTrendMarked[i] = 0.0;
+         continue;
+      }
+
+      int k_prev = i - 1 - base_idx;
+      if(k_prev < 0) k_prev = 0;
+
+      bool isBull_prev = (ma1[k_prev] > ma2[k_prev] && ma2[k_prev] > ma3[k_prev] && ma3[k_prev] > ma4[k_prev]);
+      bool isBear_prev = (ma1[k_prev] < ma2[k_prev] && ma2[k_prev] < ma3[k_prev] && ma3[k_prev] < ma4[k_prev]);
+
       // Trend definition based on MA3 vs MA4 (1280 vs 5120)
       int trend_i    = (ma3[k] > ma4[k]) ? 1 : ((ma3[k] < ma4[k]) ? -1 : 0);
-      int trend_prev = (i > 0) ? ((ma3[k_prev] > ma4[k_prev]) ? 1 : ((ma3[k_prev] < ma4[k_prev]) ? -1 : 0)) : 0;
+      int trend_prev = (ma3[k_prev] > ma4[k_prev]) ? 1 : ((ma3[k_prev] < ma4[k_prev]) ? -1 : 0);
 
-      bool trendCross = (i > 0 && trend_i != trend_prev && trend_i != 0);
+      bool trendCross = (trend_i != trend_prev && trend_i != 0);
       bool trend_has_been_marked = false;
 
       if(trendCross)
          trend_has_been_marked = false;
-      else if(i > 0)
+      else
          trend_has_been_marked = (BufferTrendMarked[i - 1] > 0.5);
 
-      // Check alignment starts
-      if(InpShowStartMarks && i > 0)
+      // Check alignment starts (only evaluated for i >= maxMA)
+      if(InpShowStartMarks)
       {
          // Bullish Start
          if(isBull_i && !isBull_prev)
