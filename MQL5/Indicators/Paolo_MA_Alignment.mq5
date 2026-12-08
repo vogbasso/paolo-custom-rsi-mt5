@@ -30,7 +30,7 @@
 #property indicator_label3  "Start: continuation"
 #property indicator_type3   DRAW_ARROW
 #property indicator_style3  STYLE_SOLID
-#property indicator_width3  2
+#property indicator_width2  2
 
 //+------------------------------------------------------------------+
 //| Language Enumeration                                             |
@@ -40,6 +40,16 @@ enum ENUM_APP_LANG
    LANG_AUTO = 0, // Auto (Terminal Language)
    LANG_EN   = 1, // English
    LANG_FR   = 2  // Français
+};
+
+//+------------------------------------------------------------------+
+//| Signal Direction Enumeration                                     |
+//+------------------------------------------------------------------+
+enum ENUM_SIGNAL_DIR
+{
+   DIR_BOTH      = 0, // Les 2 sens / Both
+   DIR_BUY_ONLY  = 1, // Achat uniquement / Buy only
+   DIR_SELL_ONLY = 2  // Vente uniquement / Sell only
 };
 
 //+------------------------------------------------------------------+
@@ -64,9 +74,12 @@ input int                InpRibbonWidth      = 4;            // Épaisseur du ru
 
 input group "=== 3. Marqueurs de Début / Start Markers ==="
 input bool               InpShowStartMarks   = true;         // Afficher les marqueurs de début / Show start markers
+input bool               InpShowOnPrice      = true;         // Marqueurs sur les bougies / Show markers on price chart
+input int                InpPriceMarkSize    = 2;            // Taille marqueurs sur bougies (1-5) / Price marker size (1-5)
+input int                InpPriceMarkOffset  = 10;           // Écart bougie en points / Price marker offset in points
 input bool               InpOnlyFirstOfTrend = false;        // Premier de la tendance uniquement / First of trend only
 input color              InpColorCross       = clrDodgerBlue;// Couleur croisement 1280 / 1280 cross color
-input color              InpColorCont        = clrDarkGray;  // Couleur continuation / Continuation color (visible light & dark)
+input color              InpColorCont        = clrDarkGray;  // Couleur continuation / Continuation color
 
 input group "=== 4. Alertes / Alerts ==="
 input bool               InpAlertOnChange    = false;        // Alerte sur changement d'alignement / Alert on change
@@ -81,10 +94,11 @@ double BufferCross1280[];
 double BufferContinuation[];
 double BufferTrendMarked[];
 
-int    h_ma1, h_ma2, h_ma3, h_ma4;
-bool   isFrench = false;
-bool   firstRun = true;
+int      h_ma1, h_ma2, h_ma3, h_ma4;
+bool     isFrench = false;
+bool     firstRun = true;
 datetime lastAlertTime = 0;
+string   objPrefix = "";
 
 //+------------------------------------------------------------------+
 //| Language Detection                                               |
@@ -99,6 +113,26 @@ void InitLanguage()
    {
       string lang = TerminalInfoString(TERMINAL_LANGUAGE);
       isFrench = (StringFind(lang, "French") >= 0 || StringFind(lang, "Français") >= 0 || StringFind(lang, "french") >= 0);
+   }
+}
+
+//+------------------------------------------------------------------+
+//| Helper: Draw Marker on Main Price Chart (Window 0)               |
+//+------------------------------------------------------------------+
+void DrawPriceMarker(datetime t, double price, int arrowCode, color c, ENUM_ARROW_ANCHOR anchor, string tooltip)
+{
+   string name = objPrefix + IntegerToString((long)t);
+   ObjectDelete(0, name);
+   if(ObjectCreate(0, name, OBJ_ARROW, 0, t, price))
+   {
+      ObjectSetInteger(0, name, OBJPROP_ARROWCODE, arrowCode);
+      ObjectSetInteger(0, name, OBJPROP_COLOR, c);
+      ObjectSetInteger(0, name, OBJPROP_WIDTH, InpPriceMarkSize);
+      ObjectSetInteger(0, name, OBJPROP_ANCHOR, anchor);
+      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, name, OBJPROP_BACK, false);
+      ObjectSetString(0,  name, OBJPROP_TOOLTIP, tooltip);
    }
 }
 
@@ -122,6 +156,9 @@ int OnInit()
       Print(isFrench ? "Avertissement : Les périodes des moyennes ne sont pas strictement croissantes (MA1 < MA2 < MA3 < MA4)."
                      : "Warning: Moving average periods are not strictly ascending (MA1 < MA2 < MA3 < MA4).");
    }
+
+   // Unique instance prefix based on exact parameters
+   objPrefix = StringFormat("PMA_%d_%d_%d_%d_", InpMA1, InpMA2, InpMA3, InpMA4);
 
    SetIndexBuffer(0, BufferRibbon,       INDICATOR_DATA);
    SetIndexBuffer(1, BufferColors,       INDICATOR_COLOR_INDEX);
@@ -188,6 +225,7 @@ void OnDeinit(const int reason)
    IndicatorRelease(h_ma2);
    IndicatorRelease(h_ma3);
    IndicatorRelease(h_ma4);
+   ObjectsDeleteAll(0, objPrefix);
 }
 
 //+------------------------------------------------------------------+
@@ -207,6 +245,11 @@ int OnCalculate(const int rates_total,
    int maxMA = MathMax(MathMax(InpMA1, InpMA2), MathMax(InpMA3, InpMA4));
    if(rates_total < maxMA + 5)
       return 0;
+
+   if(prev_calculated == 0)
+   {
+      ObjectsDeleteAll(0, objPrefix);
+   }
 
    if(BarsCalculated(h_ma1) < rates_total || BarsCalculated(h_ma2) < rates_total ||
       BarsCalculated(h_ma3) < rates_total || BarsCalculated(h_ma4) < rates_total)
@@ -229,7 +272,6 @@ int OnCalculate(const int rates_total,
    ArraySetAsSeries(ma3, false);
    ArraySetAsSeries(ma4, false);
 
-   // 2. Strict check: ensure exact count was copied to avoid index shifts
    if(CopyBuffer(h_ma1, 0, 0, to_copy, ma1) != to_copy) return 0;
    if(CopyBuffer(h_ma2, 0, 0, to_copy, ma2) != to_copy) return 0;
    if(CopyBuffer(h_ma3, 0, 0, to_copy, ma3) != to_copy) return 0;
@@ -241,6 +283,12 @@ int OnCalculate(const int rates_total,
    {
       BufferCross1280[i]    = EMPTY_VALUE;
       BufferContinuation[i] = EMPTY_VALUE;
+
+      // Clean existing candle marker on current bar
+      if(InpShowOnPrice && prev_calculated > 0)
+      {
+         ObjectDelete(0, objPrefix + IntegerToString((long)time[i]));
+      }
 
       if(i < maxMA - 1)
       {
@@ -261,7 +309,7 @@ int OnCalculate(const int rates_total,
       else if(isBear_i) BufferColors[i] = 1; // Red
       else              BufferColors[i] = 2; // Orange
 
-      // 1. For i == maxMA - 1, i - 1 has no valid MA4: ribbon only, no marker, reset flag
+      // Ensure i-1 has all valid MAs
       if(i < maxMA)
       {
          BufferTrendMarked[i] = 0.0;
@@ -286,7 +334,7 @@ int OnCalculate(const int rates_total,
       else
          trend_has_been_marked = (BufferTrendMarked[i - 1] > 0.5);
 
-      // Check alignment starts (only evaluated for i >= maxMA)
+      // Check alignment starts
       if(InpShowStartMarks)
       {
          // Bullish Start
@@ -295,10 +343,21 @@ int OnCalculate(const int rates_total,
             bool allowMark = (!InpOnlyFirstOfTrend || !trend_has_been_marked);
             if(allowMark)
             {
-               if(ma3[k_prev] <= ma4[k_prev])
+               bool isCross = (ma3[k_prev] <= ma4[k_prev]);
+               if(isCross)
                   BufferCross1280[i] = 1.2;
                else
                   BufferContinuation[i] = 1.2;
+
+               if(InpShowOnPrice)
+               {
+                  double priceY = low[i] - (double)InpPriceMarkOffset * _Point;
+                  int arrowCode = isCross ? 117 : 159;
+                  color markColor = isCross ? InpColorCross : InpColorCont;
+                  string tip = isCross ? (isFrench ? "Début : croisement 1280" : "Start: 1280 cross")
+                                       : (isFrench ? "Début : continuation" : "Start: continuation");
+                  DrawPriceMarker(time[i], priceY, arrowCode, markColor, ANCHOR_TOP, tip);
+               }
 
                trend_has_been_marked = true;
             }
@@ -309,10 +368,21 @@ int OnCalculate(const int rates_total,
             bool allowMark = (!InpOnlyFirstOfTrend || !trend_has_been_marked);
             if(allowMark)
             {
-               if(ma3[k_prev] >= ma4[k_prev])
+               bool isCross = (ma3[k_prev] >= ma4[k_prev]);
+               if(isCross)
                   BufferCross1280[i] = 1.2;
                else
                   BufferContinuation[i] = 1.2;
+
+               if(InpShowOnPrice)
+               {
+                  double priceY = high[i] + (double)InpPriceMarkOffset * _Point;
+                  int arrowCode = isCross ? 117 : 159;
+                  color markColor = isCross ? InpColorCross : InpColorCont;
+                  string tip = isCross ? (isFrench ? "Début : croisement 1280" : "Start: 1280 cross")
+                                       : (isFrench ? "Début : continuation" : "Start: continuation");
+                  DrawPriceMarker(time[i], priceY, arrowCode, markColor, ANCHOR_BOTTOM, tip);
+               }
 
                trend_has_been_marked = true;
             }
@@ -320,6 +390,12 @@ int OnCalculate(const int rates_total,
       }
 
       BufferTrendMarked[i] = trend_has_been_marked ? 1.0 : 0.0;
+   }
+
+   // Single chart redraw for efficiency
+   if(InpShowOnPrice)
+   {
+      ChartRedraw(0);
    }
 
    // Alert on alignment transition (evaluated on last closed bar only)
