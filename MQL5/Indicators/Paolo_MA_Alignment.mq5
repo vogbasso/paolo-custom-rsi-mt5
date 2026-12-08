@@ -11,10 +11,8 @@
 #property indicator_minimum 0.0
 #property indicator_maximum 1.4
 
-#property indicator_buffers 6
+#property indicator_buffers 5
 #property indicator_plots   3
-
-#include <MovingAverages.mqh>
 
 //--- Plot 1: 4-MA Strict-with-Hold Alignment Ribbon
 #property indicator_label1  "Alignment"
@@ -91,13 +89,12 @@ input bool               InpAlerts              = false;        // [✔] Alertes
 input bool               InpEnablePush          = false;        // Notifications push mobiles / Mobile push notifications
 
 //+------------------------------------------------------------------+
-//| Indicator Buffers                                                |
+//| Indicator Buffers (5 buffers, 3 plots)                           |
 //+------------------------------------------------------------------+
 double BufferRibbon[];
 double BufferColors[];
 double BufferCross1280[];
 double BufferContinuation[];
-double BufferTrendMarked[];
 double BufferHoldState[];
 
 int      h_ma1, h_ma2, h_ma3, h_ma4, h_fast, h_signal, h_atr;
@@ -125,6 +122,8 @@ struct VirtualTradeState
 VirtualTradeState g_stateHistory[];
 
 //+------------------------------------------------------------------+
+//| Language Initialization                                          |
+//+------------------------------------------------------------------+
 void InitLanguage()
 {
    if(InpLanguage == LANG_FR) isFrench = true;
@@ -134,6 +133,51 @@ void InitLanguage()
       string lang = TerminalInfoString(TERMINAL_LANGUAGE);
       isFrench = (StringFind(lang, "French") >= 0 || StringFind(lang, "Français") >= 0 || StringFind(lang, "french") >= 0);
    }
+}
+
+//+------------------------------------------------------------------+
+//| 1. Function: DrawSignal (Arrow + Visible Text Label)             |
+//+------------------------------------------------------------------+
+bool DrawSignal(string tag, datetime t, double price, int arrowCode, color c, string text, bool below, double curATR = 0.0)
+{
+   if(curATR <= 0.0) curATR = _Point * 10;
+   string arrowName = objPrefix + tag;
+   string textName  = objPrefix + tag + "_T";
+
+   ObjectDelete(0, arrowName);
+   ObjectDelete(0, textName);
+
+   // 1. Arrow Object
+   if(ObjectCreate(0, arrowName, OBJ_ARROW, 0, t, price))
+   {
+      ObjectSetInteger(0, arrowName, OBJPROP_ARROWCODE, arrowCode);
+      ObjectSetInteger(0, arrowName, OBJPROP_COLOR, c);
+      ObjectSetInteger(0, arrowName, OBJPROP_WIDTH, 3);
+      ObjectSetInteger(0, arrowName, OBJPROP_ANCHOR, below ? ANCHOR_TOP : ANCHOR_BOTTOM);
+      ObjectSetInteger(0, arrowName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, arrowName, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, arrowName, OBJPROP_BACK, false);
+      ObjectSetString(0,  arrowName, OBJPROP_TOOLTIP, text);
+   }
+
+   // 2. Visible Text Object
+   double textPrice = below ? (price - 0.6 * curATR) : (price + 0.6 * curATR);
+   ENUM_ANCHOR_POINT txtAnchor = below ? ANCHOR_UPPER : ANCHOR_LOWER;
+
+   if(ObjectCreate(0, textName, OBJ_TEXT, 0, t, textPrice))
+   {
+      ObjectSetString(0,  textName, OBJPROP_TEXT, text);
+      ObjectSetString(0,  textName, OBJPROP_FONT, "Arial Black");
+      ObjectSetInteger(0, textName, OBJPROP_FONTSIZE, InpPriceLabelSize);
+      ObjectSetInteger(0, textName, OBJPROP_COLOR, c);
+      ObjectSetInteger(0, textName, OBJPROP_ANCHOR, txtAnchor);
+      ObjectSetInteger(0, textName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, textName, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, textName, OBJPROP_BACK, false);
+      ObjectSetString(0,  textName, OBJPROP_TOOLTIP, text);
+   }
+
+   return true;
 }
 
 //+------------------------------------------------------------------+
@@ -220,6 +264,23 @@ void DrawHLineSegment(string tag, datetime t1, datetime t2, double price, color 
 void DeleteHLineSegment(string tag)
 {
    ObjectDelete(0, objPrefix + tag);
+}
+
+void DrawCustomText(string tag, datetime t, double price, string text, color c, ENUM_ANCHOR_POINT anchor)
+{
+   string name = objPrefix + tag;
+   ObjectDelete(0, name);
+   if(ObjectCreate(0, name, OBJ_TEXT, 0, t, price))
+   {
+      ObjectSetString(0,  name, OBJPROP_TEXT, text);
+      ObjectSetString(0,  name, OBJPROP_FONT, "Arial Black");
+      ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 8);
+      ObjectSetInteger(0, name, OBJPROP_COLOR, c);
+      ObjectSetInteger(0, name, OBJPROP_ANCHOR, anchor);
+      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, name, OBJPROP_BACK, false);
+   }
 }
 
 void RenderStatusPanel(string line1, string line2, color c1, color c2)
@@ -310,8 +371,7 @@ int OnInit()
    SetIndexBuffer(1, BufferColors,       INDICATOR_COLOR_INDEX);
    SetIndexBuffer(2, BufferCross1280,    INDICATOR_DATA);
    SetIndexBuffer(3, BufferContinuation, INDICATOR_DATA);
-   SetIndexBuffer(4, BufferTrendMarked,  INDICATOR_CALCULATIONS);
-   SetIndexBuffer(5, BufferHoldState,    INDICATOR_CALCULATIONS);
+   SetIndexBuffer(4, BufferHoldState,    INDICATOR_CALCULATIONS);
 
    PlotIndexSetInteger(0, PLOT_COLOR_INDEXES, 3);
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 0, InpColorBull);
@@ -365,6 +425,8 @@ int OnInit()
 }
 
 //+------------------------------------------------------------------+
+//| Custom indicator deinitialization function                       |
+//+------------------------------------------------------------------+
 void OnDeinit(const int reason)
 {
    IndicatorRelease(h_ma1);
@@ -377,6 +439,8 @@ void OnDeinit(const int reason)
    ObjectsDeleteAll(0, objPrefix);
 }
 
+//+------------------------------------------------------------------+
+//| Custom indicator iteration function                              |
 //+------------------------------------------------------------------+
 int OnCalculate(const int rates_total,
                 const int prev_calculated,
@@ -446,20 +510,32 @@ int OnCalculate(const int rates_total,
 
       datetime cTime = time[i];
 
-      // Clean candle markers of current recalculated bar
-      if(InpShowOnPrice && prev_calculated > 0)
+      // 3. Suppression propre de TOUS les objets provisoires créés sur cette barre en cours
+      if(prev_calculated > 0)
       {
          string tStr = IntegerToString((long)cTime);
+         // Marqueurs d'alignement
          if(ObjectFind(0, objPrefix + "M_" + tStr) >= 0) { ObjectDelete(0, objPrefix + "M_" + tStr); objChanged = true; }
          if(ObjectFind(0, objPrefix + "T_" + tStr) >= 0) { ObjectDelete(0, objPrefix + "T_" + tStr); objChanged = true; }
          if(ObjectFind(0, objPrefix + "V_" + tStr) >= 0) { ObjectDelete(0, objPrefix + "V_" + tStr); objChanged = true; }
+
+         // Objets de trade virtuel
+         if(ObjectFind(0, objPrefix + "TR_E_" + tStr) >= 0)        { ObjectDelete(0, objPrefix + "TR_E_" + tStr);        objChanged = true; }
+         if(ObjectFind(0, objPrefix + "TR_E_" + tStr + "_T") >= 0)   { ObjectDelete(0, objPrefix + "TR_E_" + tStr + "_T");   objChanged = true; }
+         if(ObjectFind(0, objPrefix + "TR_IGN_" + tStr) >= 0)      { ObjectDelete(0, objPrefix + "TR_IGN_" + tStr);      objChanged = true; }
+         if(ObjectFind(0, objPrefix + "TR_IGN_" + tStr + "_T") >= 0) { ObjectDelete(0, objPrefix + "TR_IGN_" + tStr + "_T"); objChanged = true; }
+         if(ObjectFind(0, objPrefix + "TR_X_" + tStr) >= 0)        { ObjectDelete(0, objPrefix + "TR_X_" + tStr);        objChanged = true; }
+         if(ObjectFind(0, objPrefix + "TR_X_" + tStr + "_T") >= 0)   { ObjectDelete(0, objPrefix + "TR_X_" + tStr + "_T");   objChanged = true; }
+
+         // Ligne de stop et étiquette si trade ouvert sur cette même barre
+         if(ObjectFind(0, objPrefix + "SL_" + tStr) >= 0)          { ObjectDelete(0, objPrefix + "SL_" + tStr);          objChanged = true; }
+         if(ObjectFind(0, objPrefix + "SL_TXT_" + tStr) >= 0)      { ObjectDelete(0, objPrefix + "SL_TXT_" + tStr);      objChanged = true; }
       }
 
       if(i < maxMA - 1)
       {
          BufferRibbon[i]      = EMPTY_VALUE;
          BufferColors[i]      = 2;
-         BufferTrendMarked[i] = 0.0;
          BufferHoldState[i]   = 0.0;
          VirtualTradeState emptySt;
          ZeroMemory(emptySt);
@@ -469,7 +545,6 @@ int OnCalculate(const int rates_total,
 
       int k = i - base_idx;
 
-      // Current moving averages
       double a1 = ma1[k];
       double a2 = ma2[k];
       double a3 = ma3[k];
@@ -514,7 +589,6 @@ int OnCalculate(const int rates_total,
 
       if(i < maxMA)
       {
-         BufferTrendMarked[i] = 0.0;
          g_stateHistory[i] = st;
          continue;
       }
@@ -532,15 +606,14 @@ int OnCalculate(const int rates_total,
       bool isNewStrictBull = (strictBull && !prevStrictBull);
       bool isNewStrictBear = (strictBear && !prevStrictBear);
 
-      // 2. Alignment Markers Logic
-      bool isPhaseStartBull = (holdSt == 1 && prevHold != 1);
-      bool isPhaseStartBear = (holdSt == -1 && prevHold != -1);
+      // Alignment Markers Logic
+      bool isPhaseStartBull  = (holdSt == 1 && prevHold != 1);
+      bool isPhaseStartBear  = (holdSt == -1 && prevHold != -1);
       bool isRealignmentBull = (holdSt == 1 && prevHold == 1 && isNewStrictBull);
       bool isRealignmentBear = (holdSt == -1 && prevHold == -1 && isNewStrictBear);
 
       if(InpShowStartMarks)
       {
-         // A. Phase Start Marker
          if(isPhaseStartBull || isPhaseStartBear)
          {
             bool isCross = isPhaseStartBull ? (a3_prev <= a4_prev) : (a3_prev >= a4_prev);
@@ -551,7 +624,6 @@ int OnCalculate(const int rates_total,
             {
                double priceY = isPhaseStartBull ? (cLow - InpPriceMarkOffsetATR * curATR) : (cHigh + InpPriceMarkOffsetATR * curATR);
                ENUM_ARROW_ANCHOR anchor = isPhaseStartBull ? ANCHOR_TOP : ANCHOR_BOTTOM;
-               ENUM_ANCHOR_POINT txtAnchor = isPhaseStartBull ? ANCHOR_UPPER : ANCHOR_LOWER;
                int arrowCode = isCross ? 117 : 159;
                color markColor = isCross ? InpColorCross : InpColorCont;
                string tip = isCross ? (isFrench ? "Début : croisement 1280" : "Start: 1280 cross")
@@ -561,6 +633,7 @@ int OnCalculate(const int rates_total,
                if(InpPriceLabel)
                {
                   double textPrice = isPhaseStartBull ? (priceY - 0.4 * curATR) : (priceY + 0.4 * curATR);
+                  ENUM_ANCHOR_POINT txtAnchor = isPhaseStartBull ? ANCHOR_UPPER : ANCHOR_LOWER;
                   if(DrawPriceText(cTime, textPrice, isCross ? "1280" : "CONT", markColor, txtAnchor)) objChanged = true;
                }
                if(InpPriceVLine)
@@ -569,7 +642,6 @@ int OnCalculate(const int rates_total,
                }
             }
          }
-         // B. Realignment Marker during ongoing phase (Small CONT circle, no vertical line)
          else if(isRealignmentBull || isRealignmentBear)
          {
             BufferContinuation[i] = 1.2;
@@ -584,7 +656,7 @@ int OnCalculate(const int rates_total,
       }
 
       // ==============================================================
-      // 3. VIRTUAL TRADE STATE MACHINE
+      // VIRTUAL TRADE STATE MACHINE
       // ==============================================================
       if(InpShowSignals)
       {
@@ -655,17 +727,34 @@ int OnCalculate(const int rates_total,
                         st.slPrice     = plannedSL;
                         st.initialRisk = slDist;
 
-                        DrawMarker(StringFormat("TR_E_%I64d", (long)cTime), cTime, entryP, 233, InpColorBuy, isFrench ? "Achat " + DoubleToString(entryP, _Digits) : "Buy " + DoubleToString(entryP, _Digits));
-                        DrawHLineSegment("ACTIVE_SL", cTime, cTime, plannedSL, InpColorSL, STYLE_SOLID, 2, "Stop Loss");
+                        // 1. DrawSignal (Flèche + Étiquette texte visible)
+                        string eTxt = isFrench ? StringFormat("Achat %s", DoubleToString(entryP, _Digits))
+                                               : StringFormat("Buy %s", DoubleToString(entryP, _Digits));
+                        double markPrice = cLow - InpPriceMarkOffsetATR * curATR;
+                        DrawSignal(StringFormat("TR_E_%I64d", (long)cTime), cTime, markPrice, 233, InpColorBuy, eTxt, true, curATR);
+
+                        // 2. Ligne de Stop nommée par trade (persiste sur l'historique)
+                        string slTag = StringFormat("SL_%I64d", (long)cTime);
+                        DrawHLineSegment(slTag, cTime, cTime, plannedSL, InpColorSL, STYLE_SOLID, 2, "Stop Loss");
+
+                        // 2. Étiquette texte au début de la ligne de Stop
+                        string slTxt = isFrench ? StringFormat("Stop %s", DoubleToString(plannedSL, _Digits))
+                                                : StringFormat("SL %s", DoubleToString(plannedSL, _Digits));
+                        DrawCustomText(StringFormat("SL_TXT_%I64d", (long)cTime), cTime, plannedSL, slTxt, InpColorSL, ANCHOR_LEFT_LOWER);
 
                         DeleteHLineSegment("LVL_WAIT");
                         DeleteHLineSegment("SL_WAIT");
+                        objChanged = true;
                      }
                      else
                      {
-                        DrawMarker(StringFormat("TR_IGN_%I64d", (long)cTime), cTime, entryP, 251, clrGray, isFrench ? "Ignoré (stop trop proche)" : "Ignored (SL too close)");
+                        string ignTxt = isFrench ? "Ignoré (stop trop proche)" : "Ignored (SL too close)";
+                        double markPrice = cLow - InpPriceMarkOffsetATR * curATR;
+                        DrawSignal(StringFormat("TR_IGN_%I64d", (long)cTime), cTime, markPrice, 251, clrGray, ignTxt, true, curATR);
+
                         DeleteHLineSegment("LVL_WAIT");
                         DeleteHLineSegment("SL_WAIT");
+                        objChanged = true;
                      }
                      st.armState    = 0;
                      st.freezeLevel = 0.0;
@@ -708,17 +797,31 @@ int OnCalculate(const int rates_total,
                         st.slPrice     = plannedSL;
                         st.initialRisk = slDist;
 
-                        DrawMarker(StringFormat("TR_E_%I64d", (long)cTime), cTime, entryP, 234, InpColorSell, isFrench ? "Vente " + DoubleToString(entryP, _Digits) : "Sell " + DoubleToString(entryP, _Digits));
-                        DrawHLineSegment("ACTIVE_SL", cTime, cTime, plannedSL, InpColorSL, STYLE_SOLID, 2, "Stop Loss");
+                        string eTxt = isFrench ? StringFormat("Vente %s", DoubleToString(entryP, _Digits))
+                                               : StringFormat("Sell %s", DoubleToString(entryP, _Digits));
+                        double markPrice = cHigh + InpPriceMarkOffsetATR * curATR;
+                        DrawSignal(StringFormat("TR_E_%I64d", (long)cTime), cTime, markPrice, 234, InpColorSell, eTxt, false, curATR);
+
+                        string slTag = StringFormat("SL_%I64d", (long)cTime);
+                        DrawHLineSegment(slTag, cTime, cTime, plannedSL, InpColorSL, STYLE_SOLID, 2, "Stop Loss");
+
+                        string slTxt = isFrench ? StringFormat("Stop %s", DoubleToString(plannedSL, _Digits))
+                                                : StringFormat("SL %s", DoubleToString(plannedSL, _Digits));
+                        DrawCustomText(StringFormat("SL_TXT_%I64d", (long)cTime), cTime, plannedSL, slTxt, InpColorSL, ANCHOR_LEFT_UPPER);
 
                         DeleteHLineSegment("LVL_WAIT");
                         DeleteHLineSegment("SL_WAIT");
+                        objChanged = true;
                      }
                      else
                      {
-                        DrawMarker(StringFormat("TR_IGN_%I64d", (long)cTime), cTime, entryP, 251, clrGray, isFrench ? "Ignoré (stop trop proche)" : "Ignored (SL too close)");
+                        string ignTxt = isFrench ? "Ignoré (stop trop proche)" : "Ignored (SL too close)";
+                        double markPrice = cHigh + InpPriceMarkOffsetATR * curATR;
+                        DrawSignal(StringFormat("TR_IGN_%I64d", (long)cTime), cTime, markPrice, 251, clrGray, ignTxt, false, curATR);
+
                         DeleteHLineSegment("LVL_WAIT");
                         DeleteHLineSegment("SL_WAIT");
+                        objChanged = true;
                      }
                      st.armState    = 0;
                      st.freezeLevel = 0.0;
@@ -733,8 +836,9 @@ int OnCalculate(const int rates_total,
          }
          else // Trade is ACTIVE
          {
-            // Extend active SL line to current bar
-            DrawHLineSegment("ACTIVE_SL", st.entryTime, cTime, st.slPrice, InpColorSL, STYLE_SOLID, 2, "Stop Loss");
+            // 2. Prolonger la ligne de stop jusqu'à la bougie courante
+            string slTag = StringFormat("SL_%I64d", (long)st.entryTime);
+            DrawHLineSegment(slTag, st.entryTime, cTime, st.slPrice, InpColorSL, STYLE_SOLID, 2, "Stop Loss");
 
             bool slHit = false;
             bool ribbonExit = false;
@@ -757,20 +861,37 @@ int OnCalculate(const int rates_total,
                double rRes  = (exitP - st.entryPrice) * (double)st.tradeDir / st.initialRisk;
                string rStr  = StringFormat("Stop %.1fR", rRes);
 
-               DrawMarker(StringFormat("TR_X_%I64d", (long)cTime), cTime, exitP, 251, clrRed, rStr);
+               // 2. Fixer l'extrémité droite sur la barre de sortie (ne pas supprimer la ligne)
+               DrawHLineSegment(slTag, st.entryTime, cTime, st.slPrice, InpColorSL, STYLE_SOLID, 2, "Stop Loss");
+
+               // 1. DrawSignal pour la sortie de Stop
+               double markPrice = (st.tradeDir == 1) ? (cLow - InpPriceMarkOffsetATR * curATR) : (cHigh + InpPriceMarkOffsetATR * curATR);
+               DrawSignal(StringFormat("TR_X_%I64d", (long)cTime), cTime, markPrice, 251, clrRed, rStr, (st.tradeDir == 1), curATR);
+
                st.tradeActive = false;
-               DeleteHLineSegment("ACTIVE_SL");
+               objChanged     = true;
             }
             else if(ribbonExit)
             {
                double exitP = cClose;
                double rRes  = (exitP - st.entryPrice) * (double)st.tradeDir / st.initialRisk;
                string sign  = (rRes > 0.0) ? "+" : "";
-               string rStr  = isFrench ? StringFormat("Sortie %s%.1fR", sign, rRes) : StringFormat("Exit %s%.1fR", sign, rRes);
 
-               DrawMarker(StringFormat("TR_X_%I64d", (long)cTime), cTime, exitP, 251, clrOrange, rStr);
+               // 4. Précision de la cause de sortie (croisement 1280 ou pullback profond)
+               bool byCross = (st.tradeDir == 1) ? (a3 < a4) : (a3 > a4);
+               string reasonShort = byCross ? (isFrench ? "croisement 1280" : "1280 cross")
+                                            : (isFrench ? "pullback" : "pullback");
+
+               string rStr = isFrench ? StringFormat("Sortie %s%.1fR (%s)", sign, rRes, reasonShort)
+                                      : StringFormat("Exit %s%.1fR (%s)", sign, rRes, reasonShort);
+
+               DrawHLineSegment(slTag, st.entryTime, cTime, st.slPrice, InpColorSL, STYLE_SOLID, 2, "Stop Loss");
+
+               double markPrice = (st.tradeDir == 1) ? (cLow - InpPriceMarkOffsetATR * curATR) : (cHigh + InpPriceMarkOffsetATR * curATR);
+               DrawSignal(StringFormat("TR_X_%I64d", (long)cTime), cTime, markPrice, 251, clrOrange, rStr, (st.tradeDir == 1), curATR);
+
                st.tradeActive = false;
-               DeleteHLineSegment("ACTIVE_SL");
+               objChanged     = true;
             }
          }
       }
@@ -847,7 +968,7 @@ int OnCalculate(const int rates_total,
    if(InpShowOnPrice && objChanged) ChartRedraw(0);
 
    // ==============================================================
-   // 6. CLOSED BAR LIFECYCLE ALERTS (ANTI-REPAINT)
+   // CLOSED BAR LIFECYCLE ALERTS (ANTI-REPAINT)
    // ==============================================================
    if(InpAlerts && rates_total > 2 && prev_calculated > 0)
    {
@@ -892,7 +1013,7 @@ int OnCalculate(const int rates_total,
                alertMsg = isFrench ? StringFormat("🎯 [%s] [%s] Pullback 5/20 : entrée vente si cassure de %s, stop prévu %s", _Symbol, EnumToString(_Period), DoubleToString(stClosed.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits))
                                    : StringFormat("🎯 [%s] [%s] 5/20 Pullback: sell entry on break of %s, projected SL %s", _Symbol, EnumToString(_Period), DoubleToString(stClosed.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits));
          }
-         // D. Trade Exit Alert
+         // D. Trade Exit Alert (4. Cause réelle spécifiée)
          else if(!stClosed.tradeActive && stPrior.tradeActive)
          {
             bool slTriggered = (stPrior.tradeDir == 1) ? (low[lastClosedBar] <= stPrior.slPrice) : (high[lastClosedBar] >= stPrior.slPrice);
@@ -908,8 +1029,14 @@ int OnCalculate(const int rates_total,
                double exitP = close[lastClosedBar];
                double rRes  = (exitP - stPrior.entryPrice) * (double)stPrior.tradeDir / stPrior.initialRisk;
                string sign  = (rRes > 0.0) ? "+" : "";
-               alertMsg = isFrench ? StringFormat("🟠 [%s] [%s] Sortie (fin de tendance) %s%.1fR", _Symbol, EnumToString(_Period), sign, rRes)
-                                   : StringFormat("🟠 [%s] [%s] Exit (end of trend) %s%.1fR", _Symbol, EnumToString(_Period), sign, rRes);
+
+               int k_closed = lastClosedBar - base_idx;
+               bool byCross = (stPrior.tradeDir == 1) ? (ma3[k_closed] < ma4[k_closed]) : (ma3[k_closed] > ma4[k_closed]);
+               string causeStr = byCross ? (isFrench ? "croisement 1280 / 5120" : "1280 / 5120 cross")
+                                         : (isFrench ? "pullback profond" : "deep pullback");
+
+               alertMsg = isFrench ? StringFormat("🟠 [%s] [%s] Sortie (%s) %s%.1fR", _Symbol, EnumToString(_Period), causeStr, sign, rRes)
+                                   : StringFormat("🟠 [%s] [%s] Exit (%s) %s%.1fR", _Symbol, EnumToString(_Period), causeStr, sign, rRes);
             }
          }
          // E. Ribbon Phase Start
