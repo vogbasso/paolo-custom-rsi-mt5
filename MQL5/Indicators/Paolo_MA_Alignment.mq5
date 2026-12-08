@@ -299,11 +299,9 @@ void RenderSubwindowStatus(string text, color c)
    if(subwin < 0) subwin = 1;
 
    // Recreate object if subwindow index has shifted
-   if(ObjectFind(0, name) >= 0)
-   {
-      if(ObjectGetInteger(0, name, OBJPROP_WINDOW) != subwin)
-         ObjectDelete(0, name);
-   }
+   int curWin = ObjectFind(0, name);   // returns the subwindow index, or -1 if not found
+   if(curWin >= 0 && curWin != subwin)
+      ObjectDelete(0, name);
 
    if(ObjectFind(0, name) < 0)
    {
