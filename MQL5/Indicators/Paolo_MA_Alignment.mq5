@@ -147,7 +147,6 @@ bool DrawSignal(string tag, datetime t, double price, int arrowCode, color c, st
    ObjectDelete(0, arrowName);
    ObjectDelete(0, textName);
 
-   // Arrow Object
    if(ObjectCreate(0, arrowName, OBJ_ARROW, 0, t, price))
    {
       ObjectSetInteger(0, arrowName, OBJPROP_ARROWCODE, arrowCode);
@@ -160,7 +159,6 @@ bool DrawSignal(string tag, datetime t, double price, int arrowCode, color c, st
       ObjectSetString(0,  arrowName, OBJPROP_TOOLTIP, text);
    }
 
-   // Visible Text Object
    double textPrice = below ? (price - 0.6 * curATR) : (price + 0.6 * curATR);
    ENUM_ANCHOR_POINT txtAnchor = below ? ANCHOR_UPPER : ANCHOR_LOWER;
 
@@ -284,7 +282,7 @@ void DrawCustomText(string tag, datetime t, double price, string text, color c, 
 }
 
 //+------------------------------------------------------------------+
-//| 1. Render Subwindow Status Line (Top-Right of Indicator Window)  |
+//| Render Subwindow Status Line (Top-Right, Length <= 63 chars)     |
 //+------------------------------------------------------------------+
 void RenderSubwindowStatus(string text, color c)
 {
@@ -299,7 +297,7 @@ void RenderSubwindowStatus(string text, color c)
    if(subwin < 0) subwin = 1;
 
    // Recreate object if subwindow index has shifted
-   int curWin = ObjectFind(0, name);   // returns the subwindow index, or -1 if not found
+   int curWin = ObjectFind(0, name);
    if(curWin >= 0 && curWin != subwin)
       ObjectDelete(0, name);
 
@@ -315,7 +313,25 @@ void RenderSubwindowStatus(string text, color c)
       ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
    }
 
-   ObjectSetString(0,  name, OBJPROP_TEXT, text);
+   // 2. Sécurité absolue : limite de 63 caractères des objets MT5
+   string finalText = text;
+   if(StringLen(finalText) > 63)
+   {
+      int lastPipe = -1;
+      int pos = 0;
+      while((pos = StringFind(finalText, " |", pos)) >= 0)
+      {
+         lastPipe = pos;
+         pos += 2;
+      }
+      if(lastPipe > 0)
+         finalText = StringSubstr(finalText, 0, lastPipe);
+
+      if(StringLen(finalText) > 63)
+         finalText = StringSubstr(finalText, 0, 63);
+   }
+
+   ObjectSetString(0,  name, OBJPROP_TEXT, finalText);
    ObjectSetInteger(0, name, OBJPROP_FONTSIZE, InpStatusFontSize);
    ObjectSetInteger(0, name, OBJPROP_COLOR, c);
 }
@@ -859,15 +875,17 @@ int OnCalculate(const int rates_total,
       g_stateHistory[i] = st;
    }
 
-   // 1. Single-Line Subwindow Status Rendering (Top-Right of Subwindow)
+   // 1 & 2. Subwindow Status Line (Couleur = Ruban, Texte <= 63 caractères)
    VirtualTradeState curSt = g_stateHistory[rates_total - 1];
-   string trendStr = "";
-   if(curSt.ribbonState == 1)       trendStr = isFrench ? "Tendance haussière" : "Bullish trend";
-   else if(curSt.ribbonState == -1) trendStr = isFrench ? "Tendance baissière" : "Bearish trend";
-   else                             trendStr = isFrench ? "Orange" : "Orange";
+   int rSt = curSt.ribbonState;
+   color statusColor = (rSt == 1) ? InpColorBull : ((rSt == -1) ? InpColorBear : InpColorNeutral);
 
-   string tradeStr = "";
-   color  statusColor = clrLightGray;
+   string ribbonTag = "";
+   if(rSt == 1)       ribbonTag = isFrench ? "Haussier" : "Bullish";
+   else if(rSt == -1) ribbonTag = isFrench ? "Baissier" : "Bearish";
+   else               ribbonTag = isFrench ? "Orange" : "Orange";
+
+   string fullStatusLine = "";
 
    if(curSt.tradeActive)
    {
@@ -876,15 +894,15 @@ int OnCalculate(const int rates_total,
       string signR    = (latentR > 0.0) ? "+" : "";
       if(curSt.tradeDir == 1)
       {
-         tradeStr = isFrench ? StringFormat("Achat en cours depuis %s — stop %s — %s%.1fR", DoubleToString(curSt.entryPrice, _Digits), DoubleToString(curSt.slPrice, _Digits), signR, latentR)
-                             : StringFormat("Buy in progress from %s — SL %s — %s%.1fR", DoubleToString(curSt.entryPrice, _Digits), DoubleToString(curSt.slPrice, _Digits), signR, latentR);
-         statusColor = InpColorBuy;
+         fullStatusLine = isFrench
+            ? StringFormat("Achat %s | SL %s | %s%.1fR | %s", DoubleToString(curSt.entryPrice, _Digits), DoubleToString(curSt.slPrice, _Digits), signR, latentR, ribbonTag)
+            : StringFormat("Buy %s | SL %s | %s%.1fR | %s", DoubleToString(curSt.entryPrice, _Digits), DoubleToString(curSt.slPrice, _Digits), signR, latentR, ribbonTag);
       }
       else
       {
-         tradeStr = isFrench ? StringFormat("Vente en cours depuis %s — stop %s — %s%.1fR", DoubleToString(curSt.entryPrice, _Digits), DoubleToString(curSt.slPrice, _Digits), signR, latentR)
-                             : StringFormat("Sell in progress from %s — SL %s — %s%.1fR", DoubleToString(curSt.entryPrice, _Digits), DoubleToString(curSt.slPrice, _Digits), signR, latentR);
-         statusColor = InpColorSell;
+         fullStatusLine = isFrench
+            ? StringFormat("Vente %s | SL %s | %s%.1fR | %s", DoubleToString(curSt.entryPrice, _Digits), DoubleToString(curSt.slPrice, _Digits), signR, latentR, ribbonTag)
+            : StringFormat("Sell %s | SL %s | %s%.1fR | %s", DoubleToString(curSt.entryPrice, _Digits), DoubleToString(curSt.slPrice, _Digits), signR, latentR, ribbonTag);
       }
    }
    else if(curSt.armState != 0)
@@ -894,33 +912,33 @@ int OnCalculate(const int rates_total,
          double plannedSL = (ma3[rates_total - 1 - base_idx] + ma4[rates_total - 1 - base_idx]) / 2.0;
          if(curSt.armState == 1)
          {
-            tradeStr = isFrench ? StringFormat("Entrée achat si cassure de %s — stop prévu %s", DoubleToString(curSt.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits))
-                                : StringFormat("Buy entry on break of %s — projected SL %s", DoubleToString(curSt.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits));
-            statusColor = InpColorBuy;
+            fullStatusLine = isFrench
+               ? StringFormat("Achat si cassure %s | SL %s | %s", DoubleToString(curSt.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits), ribbonTag)
+               : StringFormat("Buy on break %s | SL %s | %s", DoubleToString(curSt.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits), ribbonTag);
          }
          else
          {
-            tradeStr = isFrench ? StringFormat("Entrée vente si cassure de %s — stop prévu %s", DoubleToString(curSt.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits))
-                                : StringFormat("Sell entry on break of %s — projected SL %s", DoubleToString(curSt.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits));
-            statusColor = InpColorSell;
+            fullStatusLine = isFrench
+               ? StringFormat("Vente si cassure %s | SL %s | %s", DoubleToString(curSt.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits), ribbonTag)
+               : StringFormat("Sell on break %s | SL %s | %s", DoubleToString(curSt.freezeLevel, _Digits), DoubleToString(plannedSL, _Digits), ribbonTag);
          }
       }
       else
       {
          if(curSt.armState == 1)
-            tradeStr = isFrench ? "Armé (achat) : attente du pullback 5/20" : "Armed (buy): waiting for 5/20 pullback";
+            fullStatusLine = isFrench ? StringFormat("Armé achat : attente pullback 5/20 | %s", ribbonTag)
+                                      : StringFormat("Armed buy: waiting 5/20 pullback | %s", ribbonTag);
          else
-            tradeStr = isFrench ? "Armé (vente) : attente du pullback 5/20" : "Armed (sell): waiting for 5/20 pullback";
-         statusColor = clrYellow;
+            fullStatusLine = isFrench ? StringFormat("Armé vente : attente pullback 5/20 | %s", ribbonTag)
+                                      : StringFormat("Armed sell: waiting 5/20 pullback | %s", ribbonTag);
       }
    }
    else
    {
-      tradeStr = isFrench ? "En attente d'un alignement strict" : "Waiting for strict alignment";
-      statusColor = clrLightGray;
+      fullStatusLine = isFrench ? StringFormat("Attente alignement strict | %s", ribbonTag)
+                                : StringFormat("Waiting for strict alignment | %s", ribbonTag);
    }
 
-   string fullStatusLine = StringFormat("%s | %s", tradeStr, trendStr);
    RenderSubwindowStatus(fullStatusLine, statusColor);
 
    if(InpShowOnPrice && objChanged) ChartRedraw(0);

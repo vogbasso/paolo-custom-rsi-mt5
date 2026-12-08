@@ -30,9 +30,13 @@
    * **Entry**: Triggered when price breaks the frozen level.
    * **Stop Loss**: Fixed at `(MA1280 + MA5120) / 2` at the entry bar (must meet the `InpMinSLPercent` distance).
    * **Exit**: Stops out at -1.0R, or closes upon ribbon turning orange/flipping with +X.XR result.
-4. **🖥️ Status Line (Subwindow)**:
-   * Rendered on a single line in the **top-right corner of the indicator subwindow**, completely clearing the main chart window.
-   * Displays trade status, breakout trigger, fixed SL, latent R, and background trend without overlapping the indicator name or markers.
+4. **🖥️ Status Line (Subwindow - Upper Right)**:
+   * Color automatically follows the **ribbon state**: Green (`InpColorBull`), Red (`InpColorBear`), Orange (`InpColorNeutral`).
+   * Rendered on a single line strictly kept **under 63 characters** to avoid MT5 text truncation:
+     * **Waiting**: `Waiting for strict alignment | Orange`
+     * **Armed**: `Armed buy: waiting 5/20 pullback | Bullish` (or `Armed sell... | Bearish`)
+     * **Level Frozen**: `Buy on break 4120.50 | SL 4050.00 | Bullish` (or `Sell on break... | Bearish`)
+     * **In Position**: `Buy 4120.50 | SL 4050.00 | +1.3R | Bullish` (or `Sell... | Bearish`)
 
 ### ⚙️ Parameters & Defaults
 
@@ -95,9 +99,13 @@
    * **Entrée** : Déclenchée au prix `max(open, niveau)` à la cassure du niveau figé.
    * **Stop Loss Fixe** : Positionné à `(MM1280 + MM5120) / 2` à la barre d'entrée (doit respecter la distance minimale de 0.15 %).
    * **Sortie** : Clôture à -1.0R si le stop est touché, ou à la clôture de barre au passage à l'orange avec calcul du résultat en R (+X.XR).
-4. **🖥️ Ligne d'État (Sous-fenêtre)** :
-   * Affichée sur **une seule ligne en haut à droite de la sous-fenêtre de l'indicateur**, libérant totalement la fenêtre principale du graphique.
-   * Affiche l'état du trade, le niveau de cassure, le SL fixe, le R latent et la tendance du ruban sans jamais recouvrir le nom de l'indicateur ni les marqueurs.
+4. **🖥️ Ligne d'État (Sous-fenêtre - Coin supérieur droit)** :
+   * La couleur suit fidèlement celle du **ruban** : Vert (`InpColorBull`), Rouge (`InpColorBear`), Orange (`InpColorNeutral`).
+   * Texte sur une seule ligne strictement maintenu **sous les 63 caractères** pour éliminer toute troncature d'affichage MT5 :
+     * **Attente** : `Attente alignement strict | Orange`
+     * **Armé** : `Armé achat : attente pullback 5/20 | Haussier` (ou `Armé vente... | Baissier`)
+     * **Niveau figé** : `Achat si cassure 4120.50 | SL 4050.00 | Haussier` (ou `Vente si cassure... | Baissier`)
+     * **En position** : `Achat 4120.50 | SL 4050.00 | +1.3R | Haussier` (ou `Vente... | Baissier`)
 
 ### ⚙️ Paramètres Clés
 
