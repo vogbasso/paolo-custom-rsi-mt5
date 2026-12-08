@@ -88,10 +88,23 @@ int OnInit()
 {
    InitLanguage();
 
+   // Parameter verification
+   if(InpMA1 <= 0 || InpMA2 <= 0 || InpMA3 <= 0 || InpMA4 <= 0)
+   {
+      Print(isFrench ? "Erreur : Toutes les périodes des moyennes doivent être > 0."
+                     : "Error: All moving average periods must be > 0.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
+
+   if(!(InpMA1 < InpMA2 && InpMA2 < InpMA3 && InpMA3 < InpMA4))
+   {
+      Print(isFrench ? "Avertissement : Les périodes des moyennes ne sont pas strictement croissantes (MA1 < MA2 < MA3 < MA4)."
+                     : "Warning: Moving average periods are not strictly ascending (MA1 < MA2 < MA3 < MA4).");
+   }
+
    SetIndexBuffer(0, BufferRibbon, INDICATOR_DATA);
    SetIndexBuffer(1, BufferColors, INDICATOR_COLOR_INDEX);
 
-   // Configure Color Palette: 0 = Bull (Green), 1 = Bear (Red), 2 = Neutral (Orange)
    PlotIndexSetInteger(0, PLOT_COLOR_INDEXES, 3);
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 0, InpColorBull);
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 1, InpColorBear);
@@ -102,12 +115,10 @@ int OnInit()
    int maxMA = MathMax(MathMax(InpMA1, InpMA2), MathMax(InpMA3, InpMA4));
    PlotIndexSetInteger(0, PLOT_DRAW_BEGIN, maxMA);
 
-   // No indicator levels displayed
    IndicatorSetInteger(INDICATOR_LEVELS, 0);
 
    string shortName = StringFormat("Paolo MA Alignment (%d/%d/%d/%d)", InpMA1, InpMA2, InpMA3, InpMA4);
    IndicatorSetString(INDICATOR_SHORTNAME, shortName);
-
    PlotIndexSetString(0, PLOT_LABEL, isFrench ? "Ruban d'Alignement" : "Alignment Ribbon");
 
    h_ma1 = iMA(_Symbol, _Period, InpMA1, 0, InpMAMethod, InpPrice);
@@ -153,23 +164,10 @@ int OnCalculate(const int rates_total,
    if(rates_total < maxMA + 5)
       return 0;
 
-   // Verify all MA handles have completed calculation
    if(BarsCalculated(h_ma1) < rates_total || BarsCalculated(h_ma2) < rates_total ||
       BarsCalculated(h_ma3) < rates_total || BarsCalculated(h_ma4) < rates_total)
       return 0;
 
-   double ma1[], ma2[], ma3[], ma4[];
-   ArraySetAsSeries(ma1, false);
-   ArraySetAsSeries(ma2, false);
-   ArraySetAsSeries(ma3, false);
-   ArraySetAsSeries(ma4, false);
-
-   if(CopyBuffer(h_ma1, 0, 0, rates_total, ma1) <= 0) return 0;
-   if(CopyBuffer(h_ma2, 0, 0, rates_total, ma2) <= 0) return 0;
-   if(CopyBuffer(h_ma3, 0, 0, rates_total, ma3) <= 0) return 0;
-   if(CopyBuffer(h_ma4, 0, 0, rates_total, ma4) <= 0) return 0;
-
-   // Prevent alerts on initial startup
    if(firstRun)
    {
       if(rates_total > 2)
@@ -178,72 +176,40 @@ int OnCalculate(const int rates_total,
    }
 
    int start = (prev_calculated == 0) ? 0 : prev_calculated - 1;
+   int to_copy = (prev_calculated == 0) ? rates_total : (rates_total - start + 2);
+   if(to_copy > rates_total) to_copy = rates_total;
+
+   double ma1[], ma2[], ma3[], ma4[];
+   ArraySetAsSeries(ma1, false);
+   ArraySetAsSeries(ma2, false);
+   ArraySetAsSeries(ma3, false);
+   ArraySetAsSeries(ma4, false);
+
+   if(CopyBuffer(h_ma1, 0, 0, to_copy, ma1) <= 0) return 0;
+   if(CopyBuffer(h_ma2, 0, 0, to_copy, ma2) <= 0) return 0;
+   if(CopyBuffer(h_ma3, 0, 0, to_copy, ma3) <= 0) return 0;
+   if(CopyBuffer(h_ma4, 0, 0, to_copy, ma4) <= 0) return 0;
+
+   int base_idx = rates_total - to_copy;
 
    for(int i = start; i < rates_total; i++)
    {
-      // Not enough history for longest MA: empty bar, no false color
       if(i < maxMA - 1)
       {
          BufferRibbon[i] = EMPTY_VALUE;
-         BufferColors[i] = 2; // Neutral
+         BufferColors[i] = 2;
          continue;
       }
 
+      int k = i - base_idx;
+
       BufferRibbon[i] = 1.0;
-
-      // 1. Bullish: MA1 > MA2 > MA3 > MA4
-      if(ma1[i] > ma2[i] && ma2[i] > ma3[i] && ma3[i] > ma4[i])
-      {
+      if(ma1[k] > ma2[k] && ma2[k] > ma3[k] && ma3[k] > ma4[k])
          BufferColors[i] = 0; // Green
-      }
-      // 2. Bearish: MA1 < MA2 < MA3 < MA4
-      else if(ma1[i] < ma2[i] && ma2[i] < ma3[i] && ma3[i] < ma4[i])
-      {
+      else if(ma1[k] < ma2[k] && ma2[k] < ma3[k] && ma3[k] < ma4[k])
          BufferColors[i] = 1; // Red
-      }
-      // 3. Neutral: Any other state
       else
-      {
          BufferColors[i] = 2; // Orange
-      }
-   }
-
-   // 4. Alert on alignment transition (evaluated on last closed bar only)
-   if(InpAlertOnChange && rates_total > 2 && prev_calculated > 0)
-   {
-      int lastClosedBar = rates_total - 2;
-      datetime barTime  = time[lastClosedBar];
-
-      if(barTime != lastAlertTime)
-      {
-         int colorNow  = (int)BufferColors[lastClosedBar];
-         int colorPrev = (int)BufferColors[rates_total - 3];
-
-         if(colorNow != colorPrev && (colorNow == 0 || colorNow == 1))
-         {
-            lastAlertTime = barTime;
-            string msg = "";
-
-            if(colorNow == 0)
-            {
-               msg = isFrench
-                  ? StringFormat("🟢 [%s] [%s] Alignement 4MM HAUSSIER strict (%d > %d > %d > %d)", _Symbol, EnumToString(_Period), InpMA1, InpMA2, InpMA3, InpMA4)
-                  : StringFormat("🟢 [%s] [%s] Strict Bullish 4-MA Alignment (%d > %d > %d > %d)", _Symbol, EnumToString(_Period), InpMA1, InpMA2, InpMA3, InpMA4);
-            }
-            else if(colorNow == 1)
-            {
-               msg = isFrench
-                  ? StringFormat("🔴 [%s] [%s] Alignement 4MM BAISSIER strict (%d < %d < %d < %d)", _Symbol, EnumToString(_Period), InpMA1, InpMA2, InpMA3, InpMA4)
-                  : StringFormat("🔴 [%s] [%s] Strict Bearish 4-MA Alignment (%d < %d < %d < %d)", _Symbol, EnumToString(_Period), InpMA1, InpMA2, InpMA3, InpMA4);
-            }
-
-            if(msg != "")
-            {
-               Alert(msg);
-               if(InpEnablePush) SendNotification(msg);
-            }
-         }
-      }
    }
 
    return rates_total;
