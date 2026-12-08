@@ -16,10 +16,10 @@ It renders an uncluttered colored ribbon in a compact subwindow:
 * 🔴 **Red (Bearish)**: Strict inverse alignment (`MA1 < MA2 < MA3 < MA4`).
 * 🟠 **Orange (Neutral / Transition)**: Any non-strict or consolidating structure.
 
-### 🏹 Alignment Start Markers
-Displays an instant visual cue on the very first bar of any strict alignment, both in the subwindow (value: 1.2) and optionally on the main candle chart:
-* 🔷 **1280 Cross (Wingdings 117 Diamond, DodgerBlue)**: Triggered when MA3 (1280) crossed MA4 (5120) on that very bar to complete the alignment (`MA3[i-1] <= MA4[i-1]` for bullish, `>=` for bearish).
-* 🔘 **Continuation (Wingdings 159 Circle, Dark Gray)**: Triggered when MA3 was already on the correct side of MA4 at `i-1`. The alignment was completed by faster averages (80 / 320). Visible on both light and dark chart backgrounds.
+### 🏹 Alignment Start Markers (Subwindow & Main Chart)
+Displays an instant visual cue on the very first bar of any strict alignment, in the subwindow (value: 1.2) and with high-visibility markers on the candle chart:
+* 🔷 **1280 Cross (Wingdings 117 Diamond, DodgerBlue)**: Triggered when MA3 (1280) crossed MA4 (5120) on that bar to complete the alignment. Displayed with a `"1280"` text label and a dotted vertical line.
+* 🔘 **Continuation (Wingdings 159 Circle, Magenta)**: Triggered when MA3 was already on the correct side of MA4 at `i-1`. Displayed with a `"CONT"` text label and a dotted vertical line. Highly visible on both light and dark backgrounds.
 
 Markers can also be displayed on the candle chart (below the candle for bullish, above for bearish).
 
@@ -40,11 +40,14 @@ Markers can also be displayed on the candle chart (below the candle for bullish,
 | `InpRibbonWidth` | `int` | `4` | Ribbon bar thickness (1 to 5) |
 | `InpShowStartMarks` | `bool` | `true` | Show alignment start markers |
 | `InpShowOnPrice` | `bool` | `true` | Also show markers on price chart (candles) |
-| `InpPriceMarkSize` | `int` | `2` | Marker size on candles (1 to 5) |
-| `InpPriceMarkOffset`| `int` | `10` | Offset between candle and marker in points |
+| `InpPriceMarkSize` | `int` | `5` | Marker size on candles (1 to 5, default 5) |
+| `InpPriceMarkOffsetATR`| `double`| `0.5` | Offset from candle in ATR(14) |
+| `InpPriceLabel` | `bool` | `true` | Show text label under/above marker (1280 / CONT) |
+| `InpPriceLabelSize`| `int` | `9` | Label font size (Arial Black) |
+| `InpPriceVLine` | `bool` | `true` | Show dotted vertical line behind candle |
 | `InpOnlyFirstOfTrend` | `bool` | `false` | Only mark the first alignment after each 1280/5120 cross |
 | `InpColorCross` | `color` | `clrDodgerBlue` | Color for 1280 cross marker (Diamond 117) |
-| `InpColorCont` | `color` | `clrDarkGray` | Color for continuation marker (Circle 159) |
+| `InpColorCont` | `color` | `clrMagenta` | Color for continuation marker (Circle 159) |
 | `InpAlertOnChange`| `bool` | `false` | Alert when entering Bullish or Bearish alignment |
 | `InpEnablePush` | `bool` | `false` | Mobile push notifications |
 
@@ -65,10 +68,10 @@ Il affiche un ruban de couleur épuré dans une sous-fenêtre dédiée :
 * 🔴 **Rouge (Baissier)** : Alignement inverse strict (`MA1 < MA2 < MA3 < MA4`).
 * 🟠 **Orange (Neutre / Transition)** : Toute situation intermédiaire ou de consolidation.
 
-### 🏹 Marqueurs de Début d'Alignement
-Permet d'identifier d'un coup d'œil la nature du démarrage d'une phase stricte, dans la sous-fenêtre (valeur : 1.2) et en option sur le graphique des bougies :
-* 🔷 **Croisement 1280 (Losange Wingdings 117, DodgerBlue)** : L'alignement a été complété sur cette barre par le croisement MM1280 / MM5120 (`MA3[i-1] <= MA4[i-1]` à la hausse, `>=` à la baisse).
-* 🔘 **Continuation (Cercle Wingdings 159, Gris foncé)** : La MM1280 était déjà du bon côté de la MM5120 à `i-1`. L'alignement a été complété par les moyennes plus rapides (80 / 320). Parfaitement visible sur fond clair comme sur fond sombre.
+### 🏹 Marqueurs de Début d'Alignement (Sous-fenêtre & Graphique Principal)
+Permet d'identifier d'un coup d'œil la nature du démarrage d'une phase stricte, dans la sous-fenêtre (valeur : 1.2) et directement sur les bougies avec haute visibilité :
+* 🔷 **Croisement 1280 (Losange Wingdings 117, DodgerBlue)** : L'alignement a été complété sur cette barre par le croisement MM1280 / MM5120. Accompagné de l'étiquette `"1280"` et d'une ligne verticale pointillée.
+* 🔘 **Continuation (Cercle Wingdings 159, Magenta)** : La MM1280 était déjà du bon côté de la MM5120 à `i-1`. Accompagné de l'étiquette `"CONT"` et d'une ligne verticale pointillée. Parfaitement visible sur fond clair comme sur fond sombre.
 
 Les marqueurs peuvent aussi être affichés sur le graphique des bougies (sous la bougie en haussier, au-dessus en baissier).
 
@@ -89,11 +92,14 @@ Les marqueurs peuvent aussi être affichés sur le graphique des bougies (sous l
 | `InpRibbonWidth` | `int` | `4` | Épaisseur des barres du ruban (1 à 5) |
 | `InpShowStartMarks` | `bool` | `true` | Afficher les marqueurs de début d'alignement |
 | `InpShowOnPrice` | `bool` | `true` | Afficher aussi les marqueurs sur le graphique des bougies |
-| `InpPriceMarkSize` | `int` | `2` | Taille des marqueurs sur les bougies (1 à 5) |
-| `InpPriceMarkOffset`| `int` | `10` | Écart entre la bougie et le marqueur en points |
+| `InpPriceMarkSize` | `int` | `5` | Taille des marqueurs sur les bougies (1 à 5, défaut 5) |
+| `InpPriceMarkOffsetATR`| `double`| `0.5` | Écart par rapport à la bougie en ATR(14) |
+| `InpPriceLabel` | `bool` | `true` | Afficher étiquette texte sous/au-dessus (1280 / CONT) |
+| `InpPriceLabelSize`| `int` | `9` | Taille de la police de l'étiquette (Arial Black) |
+| `InpPriceVLine` | `bool` | `true` | Afficher ligne verticale pointillée en arrière-plan |
 | `InpOnlyFirstOfTrend` | `bool` | `false` | Marquer uniquement le premier alignement du croisement 1280/5120 |
 | `InpColorCross` | `color` | `clrDodgerBlue` | Couleur marqueur croisement 1280 (Losange 117) |
-| `InpColorCont` | `color` | `clrDarkGray` | Couleur marqueur continuation (Cercle 159) |
+| `InpColorCont` | `color` | `clrMagenta` | Couleur marqueur continuation (Cercle 159) |
 | `InpAlertOnChange`| `bool` | `false` | Alerte au passage en alignement vert ou rouge |
 | `InpEnablePush` | `bool` | `false` | Notifications push sur smartphone |
 
