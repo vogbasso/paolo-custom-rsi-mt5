@@ -9,16 +9,28 @@
 #property indicator_separate_window
 
 #property indicator_minimum 0.0
-#property indicator_maximum 1.0
+#property indicator_maximum 1.4
 
-#property indicator_buffers 2
-#property indicator_plots   1
+#property indicator_buffers 5
+#property indicator_plots   3
 
 //--- Plot 1: 4-MA Alignment Ribbon
 #property indicator_label1  "Alignment"
 #property indicator_type1   DRAW_COLOR_HISTOGRAM
 #property indicator_style1  STYLE_SOLID
 #property indicator_width1  4
+
+//--- Plot 2: 1280 Cross Start Marker
+#property indicator_label2  "Start: 1280 cross"
+#property indicator_type2   DRAW_ARROW
+#property indicator_style2  STYLE_SOLID
+#property indicator_width2  2
+
+//--- Plot 3: Continuation Start Marker
+#property indicator_label3  "Start: continuation"
+#property indicator_type3   DRAW_ARROW
+#property indicator_style3  STYLE_SOLID
+#property indicator_width3  2
 
 //+------------------------------------------------------------------+
 //| Language Enumeration                                             |
@@ -34,31 +46,40 @@ enum ENUM_APP_LANG
 //| Input Parameters                                                 |
 //+------------------------------------------------------------------+
 input group "=== 0. Langue / Language ==="
-input ENUM_APP_LANG      InpLanguage       = LANG_AUTO;    // Langue / Language (Auto/EN/FR)
+input ENUM_APP_LANG      InpLanguage         = LANG_AUTO;    // Langue / Language (Auto/EN/FR)
 
 input group "=== 1. Moyennes Mobiles / Moving Averages ==="
-input int                InpMA1            = 80;           // Période MM 1 / MA 1 Period
-input int                InpMA2            = 320;          // Période MM 2 / MA 2 Period
-input int                InpMA3            = 1280;         // Période MM 3 / MA 3 Period
-input int                InpMA4            = 5120;         // Période MM 4 / MA 4 Period
-input ENUM_MA_METHOD     InpMAMethod       = MODE_SMA;     // Méthode de la MM / MA Method
-input ENUM_APPLIED_PRICE InpPrice          = PRICE_CLOSE;  // Prix appliqué / Applied Price
+input int                InpMA1              = 80;           // Période MM 1 / MA 1 Period
+input int                InpMA2              = 320;          // Période MM 2 / MA 2 Period
+input int                InpMA3              = 1280;         // Période MM 3 / MA 3 Period
+input int                InpMA4              = 5120;         // Période MM 4 / MA 4 Period
+input ENUM_MA_METHOD     InpMAMethod         = MODE_SMA;     // Méthode de la MM / MA Method
+input ENUM_APPLIED_PRICE InpPrice            = PRICE_CLOSE;  // Prix appliqué / Applied Price
 
 input group "=== 2. Affichage & Couleurs / Display & Colors ==="
-input color              InpColorBull      = clrLimeGreen; // Couleur alignement haussier / Bullish color
-input color              InpColorBear      = clrCrimson;   // Couleur alignement baissier / Bearish color
-input color              InpColorNeutral   = clrOrange;    // Couleur neutre / Neutral color
-input int                InpRibbonWidth    = 4;            // Épaisseur du ruban (1-5) / Ribbon width (1-5)
+input color              InpColorBull        = clrLimeGreen; // Couleur alignement haussier / Bullish color
+input color              InpColorBear        = clrCrimson;   // Couleur alignement baissier / Bearish color
+input color              InpColorNeutral     = clrOrange;    // Couleur neutre / Neutral color
+input int                InpRibbonWidth      = 4;            // Épaisseur du ruban (1-5) / Ribbon width (1-5)
 
-input group "=== 3. Alertes / Alerts ==="
-input bool               InpAlertOnChange  = false;        // Alerte sur changement d'alignement / Alert on change
-input bool               InpEnablePush     = false;        // Notifications push mobiles / Mobile push notifications
+input group "=== 3. Marqueurs de Début / Start Markers ==="
+input bool               InpShowStartMarks   = true;         // Afficher les marqueurs de début / Show start markers
+input bool               InpOnlyFirstOfTrend = false;        // Premier de la tendance uniquement / First of trend only
+input color              InpColorCross       = clrDodgerBlue;// Couleur croisement 1280 / 1280 cross color
+input color              InpColorCont        = clrWhite;     // Couleur continuation / Continuation color
+
+input group "=== 4. Alertes / Alerts ==="
+input bool               InpAlertOnChange    = false;        // Alerte sur changement d'alignement / Alert on change
+input bool               InpEnablePush       = false;        // Notifications push mobiles / Mobile push notifications
 
 //+------------------------------------------------------------------+
 //| Indicator Buffers                                                |
 //+------------------------------------------------------------------+
 double BufferRibbon[];
 double BufferColors[];
+double BufferCross1280[];
+double BufferContinuation[];
+double BufferTrendMarked[];
 
 int    h_ma1, h_ma2, h_ma3, h_ma4;
 bool   isFrench = false;
@@ -102,9 +123,13 @@ int OnInit()
                      : "Warning: Moving average periods are not strictly ascending (MA1 < MA2 < MA3 < MA4).");
    }
 
-   SetIndexBuffer(0, BufferRibbon, INDICATOR_DATA);
-   SetIndexBuffer(1, BufferColors, INDICATOR_COLOR_INDEX);
+   SetIndexBuffer(0, BufferRibbon,       INDICATOR_DATA);
+   SetIndexBuffer(1, BufferColors,       INDICATOR_COLOR_INDEX);
+   SetIndexBuffer(2, BufferCross1280,    INDICATOR_DATA);
+   SetIndexBuffer(3, BufferContinuation, INDICATOR_DATA);
+   SetIndexBuffer(4, BufferTrendMarked,  INDICATOR_CALCULATIONS);
 
+   // Plot 1: Ribbon
    PlotIndexSetInteger(0, PLOT_COLOR_INDEXES, 3);
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 0, InpColorBull);
    PlotIndexSetInteger(0, PLOT_LINE_COLOR, 1, InpColorBear);
@@ -112,14 +137,33 @@ int OnInit()
    PlotIndexSetInteger(0, PLOT_LINE_WIDTH, InpRibbonWidth);
    PlotIndexSetDouble(0,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
+   // Plot 2: 1280 Cross Marker (Wingdings 117 diamond)
+   PlotIndexSetInteger(1, PLOT_DRAW_TYPE, InpShowStartMarks ? DRAW_ARROW : DRAW_NONE);
+   PlotIndexSetInteger(1, PLOT_ARROW, 117);
+   PlotIndexSetInteger(1, PLOT_LINE_COLOR, InpColorCross);
+   PlotIndexSetInteger(1, PLOT_LINE_WIDTH, 2);
+   PlotIndexSetDouble(1,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
+   // Plot 3: Continuation Marker (Wingdings 159 circle)
+   PlotIndexSetInteger(2, PLOT_DRAW_TYPE, InpShowStartMarks ? DRAW_ARROW : DRAW_NONE);
+   PlotIndexSetInteger(2, PLOT_ARROW, 159);
+   PlotIndexSetInteger(2, PLOT_LINE_COLOR, InpColorCont);
+   PlotIndexSetInteger(2, PLOT_LINE_WIDTH, 2);
+   PlotIndexSetDouble(2,  PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
    int maxMA = MathMax(MathMax(InpMA1, InpMA2), MathMax(InpMA3, InpMA4));
    PlotIndexSetInteger(0, PLOT_DRAW_BEGIN, maxMA);
+   PlotIndexSetInteger(1, PLOT_DRAW_BEGIN, maxMA);
+   PlotIndexSetInteger(2, PLOT_DRAW_BEGIN, maxMA);
 
    IndicatorSetInteger(INDICATOR_LEVELS, 0);
 
    string shortName = StringFormat("Paolo MA Alignment (%d/%d/%d/%d)", InpMA1, InpMA2, InpMA3, InpMA4);
    IndicatorSetString(INDICATOR_SHORTNAME, shortName);
+
    PlotIndexSetString(0, PLOT_LABEL, isFrench ? "Ruban d'Alignement" : "Alignment Ribbon");
+   PlotIndexSetString(1, PLOT_LABEL, isFrench ? "Début : croisement 1280" : "Start: 1280 cross");
+   PlotIndexSetString(2, PLOT_LABEL, isFrench ? "Début : continuation" : "Start: continuation");
 
    h_ma1 = iMA(_Symbol, _Period, InpMA1, 0, InpMAMethod, InpPrice);
    h_ma2 = iMA(_Symbol, _Period, InpMA2, 0, InpMAMethod, InpPrice);
@@ -194,22 +238,130 @@ int OnCalculate(const int rates_total,
 
    for(int i = start; i < rates_total; i++)
    {
+      BufferCross1280[i]    = EMPTY_VALUE;
+      BufferContinuation[i] = EMPTY_VALUE;
+
       if(i < maxMA - 1)
       {
-         BufferRibbon[i] = EMPTY_VALUE;
-         BufferColors[i] = 2;
+         BufferRibbon[i]      = EMPTY_VALUE;
+         BufferColors[i]      = 2;
+         BufferTrendMarked[i] = 0.0;
          continue;
       }
 
-      int k = i - base_idx;
+      int k      = i - base_idx;
+      int k_prev = (i > 0) ? (i - 1 - base_idx) : 0;
+      if(k_prev < 0) k_prev = 0;
 
       BufferRibbon[i] = 1.0;
-      if(ma1[k] > ma2[k] && ma2[k] > ma3[k] && ma3[k] > ma4[k])
-         BufferColors[i] = 0; // Green
-      else if(ma1[k] < ma2[k] && ma2[k] < ma3[k] && ma3[k] < ma4[k])
-         BufferColors[i] = 1; // Red
-      else
-         BufferColors[i] = 2; // Orange
+
+      bool isBull_i    = (ma1[k] > ma2[k] && ma2[k] > ma3[k] && ma3[k] > ma4[k]);
+      bool isBear_i    = (ma1[k] < ma2[k] && ma2[k] < ma3[k] && ma3[k] < ma4[k]);
+
+      bool isBull_prev = (i > 0) ? (ma1[k_prev] > ma2[k_prev] && ma2[k_prev] > ma3[k_prev] && ma3[k_prev] > ma4[k_prev]) : false;
+      bool isBear_prev = (i > 0) ? (ma1[k_prev] < ma2[k_prev] && ma2[k_prev] < ma3[k_prev] && ma3[k_prev] < ma4[k_prev]) : false;
+
+      if(isBull_i)      BufferColors[i] = 0; // Green
+      else if(isBear_i) BufferColors[i] = 1; // Red
+      else              BufferColors[i] = 2; // Orange
+
+      // Trend definition based on MA3 vs MA4 (1280 vs 5120)
+      int trend_i    = (ma3[k] > ma4[k]) ? 1 : ((ma3[k] < ma4[k]) ? -1 : 0);
+      int trend_prev = (i > 0) ? ((ma3[k_prev] > ma4[k_prev]) ? 1 : ((ma3[k_prev] < ma4[k_prev]) ? -1 : 0)) : 0;
+
+      bool trendCross = (i > 0 && trend_i != trend_prev && trend_i != 0);
+      bool trend_has_been_marked = false;
+
+      if(trendCross)
+         trend_has_been_marked = false;
+      else if(i > 0)
+         trend_has_been_marked = (BufferTrendMarked[i - 1] > 0.5);
+
+      // Check alignment starts
+      if(InpShowStartMarks && i > 0)
+      {
+         // Bullish Start
+         if(isBull_i && !isBull_prev)
+         {
+            bool allowMark = (!InpOnlyFirstOfTrend || !trend_has_been_marked);
+            if(allowMark)
+            {
+               if(ma3[k_prev] <= ma4[k_prev])
+                  BufferCross1280[i] = 1.2;
+               else
+                  BufferContinuation[i] = 1.2;
+
+               trend_has_been_marked = true;
+            }
+         }
+         // Bearish Start
+         else if(isBear_i && !isBear_prev)
+         {
+            bool allowMark = (!InpOnlyFirstOfTrend || !trend_has_been_marked);
+            if(allowMark)
+            {
+               if(ma3[k_prev] >= ma4[k_prev])
+                  BufferCross1280[i] = 1.2;
+               else
+                  BufferContinuation[i] = 1.2;
+
+               trend_has_been_marked = true;
+            }
+         }
+      }
+
+      BufferTrendMarked[i] = trend_has_been_marked ? 1.0 : 0.0;
+   }
+
+   // Alert on alignment transition (evaluated on last closed bar only)
+   if(InpAlertOnChange && rates_total > 2 && prev_calculated > 0)
+   {
+      int lastClosedBar = rates_total - 2;
+      datetime barTime  = time[lastClosedBar];
+
+      if(barTime != lastAlertTime)
+      {
+         int colorNow  = (int)BufferColors[lastClosedBar];
+         int colorPrev = (int)BufferColors[rates_total - 3];
+
+         if(colorNow != colorPrev && (colorNow == 0 || colorNow == 1))
+         {
+            lastAlertTime = barTime;
+            string msg = "";
+
+            int k_closed_prev = lastClosedBar - 1 - base_idx;
+            if(k_closed_prev < 0) k_closed_prev = 0;
+
+            if(colorNow == 0) // Bullish
+            {
+               bool isCross = (ma3[k_closed_prev] <= ma4[k_closed_prev]);
+               msg = isFrench
+                  ? StringFormat("🟢 [%s] [%s] Alignement 4MM HAUSSIER strict — %s",
+                                 _Symbol, EnumToString(_Period),
+                                 isCross ? "complété par le croisement 1280" : "continuation")
+                  : StringFormat("🟢 [%s] [%s] Strict Bullish 4-MA Alignment — %s",
+                                 _Symbol, EnumToString(_Period),
+                                 isCross ? "completed by 1280 cross" : "continuation");
+            }
+            else if(colorNow == 1) // Bearish
+            {
+               bool isCross = (ma3[k_closed_prev] >= ma4[k_closed_prev]);
+               msg = isFrench
+                  ? StringFormat("🔴 [%s] [%s] Alignement 4MM BAISSIER strict — %s",
+                                 _Symbol, EnumToString(_Period),
+                                 isCross ? "complété par le croisement 1280" : "continuation")
+                  : StringFormat("🔴 [%s] [%s] Strict Bearish 4-MA Alignment — %s",
+                                 _Symbol, EnumToString(_Period),
+                                 isCross ? "completed by 1280 cross" : "continuation");
+            }
+
+            if(msg != "")
+            {
+               Alert(msg);
+               if(InpEnablePush) SendNotification(msg);
+            }
+         }
+      }
    }
 
    return rates_total;
