@@ -30,7 +30,7 @@
 #property indicator_label3  "Start: continuation"
 #property indicator_type3   DRAW_ARROW
 #property indicator_style3  STYLE_SOLID
-#property indicator_width2  2
+#property indicator_width3  2
 
 //+------------------------------------------------------------------+
 //| Language Enumeration                                             |
@@ -40,16 +40,6 @@ enum ENUM_APP_LANG
    LANG_AUTO = 0, // Auto (Terminal Language)
    LANG_EN   = 1, // English
    LANG_FR   = 2  // Français
-};
-
-//+------------------------------------------------------------------+
-//| Signal Direction Enumeration                                     |
-//+------------------------------------------------------------------+
-enum ENUM_SIGNAL_DIR
-{
-   DIR_BOTH      = 0, // Les 2 sens / Both
-   DIR_BUY_ONLY  = 1, // Achat uniquement / Buy only
-   DIR_SELL_ONLY = 2  // Vente uniquement / Sell only
 };
 
 //+------------------------------------------------------------------+
@@ -119,7 +109,7 @@ void InitLanguage()
 //+------------------------------------------------------------------+
 //| Helper: Draw Marker on Main Price Chart (Window 0)               |
 //+------------------------------------------------------------------+
-void DrawPriceMarker(datetime t, double price, int arrowCode, color c, ENUM_ARROW_ANCHOR anchor, string tooltip)
+bool DrawPriceMarker(datetime t, double price, int arrowCode, color c, ENUM_ARROW_ANCHOR anchor, string tooltip)
 {
    string name = objPrefix + IntegerToString((long)t);
    ObjectDelete(0, name);
@@ -133,7 +123,9 @@ void DrawPriceMarker(datetime t, double price, int arrowCode, color c, ENUM_ARRO
       ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
       ObjectSetInteger(0, name, OBJPROP_BACK, false);
       ObjectSetString(0,  name, OBJPROP_TOOLTIP, tooltip);
+      return true;
    }
+   return false;
 }
 
 //+------------------------------------------------------------------+
@@ -246,9 +238,12 @@ int OnCalculate(const int rates_total,
    if(rates_total < maxMA + 5)
       return 0;
 
+   bool objChanged = false;
+
    if(prev_calculated == 0)
    {
       ObjectsDeleteAll(0, objPrefix);
+      objChanged = true;
    }
 
    if(BarsCalculated(h_ma1) < rates_total || BarsCalculated(h_ma2) < rates_total ||
@@ -287,7 +282,12 @@ int OnCalculate(const int rates_total,
       // Clean existing candle marker on current bar
       if(InpShowOnPrice && prev_calculated > 0)
       {
-         ObjectDelete(0, objPrefix + IntegerToString((long)time[i]));
+         string objName = objPrefix + IntegerToString((long)time[i]);
+         if(ObjectFind(0, objName) >= 0)
+         {
+            ObjectDelete(0, objName);
+            objChanged = true;
+         }
       }
 
       if(i < maxMA - 1)
@@ -356,7 +356,8 @@ int OnCalculate(const int rates_total,
                   color markColor = isCross ? InpColorCross : InpColorCont;
                   string tip = isCross ? (isFrench ? "Début : croisement 1280" : "Start: 1280 cross")
                                        : (isFrench ? "Début : continuation" : "Start: continuation");
-                  DrawPriceMarker(time[i], priceY, arrowCode, markColor, ANCHOR_TOP, tip);
+                  if(DrawPriceMarker(time[i], priceY, arrowCode, markColor, ANCHOR_TOP, tip))
+                     objChanged = true;
                }
 
                trend_has_been_marked = true;
@@ -381,7 +382,8 @@ int OnCalculate(const int rates_total,
                   color markColor = isCross ? InpColorCross : InpColorCont;
                   string tip = isCross ? (isFrench ? "Début : croisement 1280" : "Start: 1280 cross")
                                        : (isFrench ? "Début : continuation" : "Start: continuation");
-                  DrawPriceMarker(time[i], priceY, arrowCode, markColor, ANCHOR_BOTTOM, tip);
+                  if(DrawPriceMarker(time[i], priceY, arrowCode, markColor, ANCHOR_BOTTOM, tip))
+                     objChanged = true;
                }
 
                trend_has_been_marked = true;
@@ -392,8 +394,8 @@ int OnCalculate(const int rates_total,
       BufferTrendMarked[i] = trend_has_been_marked ? 1.0 : 0.0;
    }
 
-   // Single chart redraw for efficiency
-   if(InpShowOnPrice)
+   // Redraw only if an object was actually created or deleted
+   if(InpShowOnPrice && objChanged)
    {
       ChartRedraw(0);
    }
