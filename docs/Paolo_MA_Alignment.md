@@ -9,7 +9,7 @@
 
 ## 🇬🇧 English
 
-`Paolo_MA_Alignment` is a comprehensive visual execution system for MetaTrader 5 that combines a **Strict-with-Hold Cascading Ribbon**, **Realignment Markers**, and an **Autonomous Virtual Trade Telemetry Engine**.
+`Paolo_MA_Alignment` is a visual execution system for MetaTrader 5 that combines a **Strict-with-Hold Cascading Ribbon**, **Realignment Markers**, and an **Autonomous Virtual Trade Telemetry Engine**.
 
 > **⚠️ Pure Display Indicator**: This indicator calculates and displays virtual trading setups, levels, and execution tracking on your chart. **It never places any real orders** (no `OrderSend` / automated trading).
 
@@ -30,8 +30,9 @@
    * **Entry**: Triggered when price breaks the frozen level.
    * **Stop Loss**: Fixed at `(MA1280 + MA5120) / 2` at the entry bar (must meet the `InpMinSLPercent` distance).
    * **Exit**: Stops out at -1.0R, or closes upon ribbon turning orange/flipping with +X.XR result.
-4. **On-Chart Telemetry Panel**:
-   * Real-time 2-line HUD panel displaying trade stage, breakout level, fixed SL, and latent R profit.
+4. **🖥️ Status Line (Subwindow)**:
+   * Rendered on a single line in the **top-right corner of the indicator subwindow**, completely clearing the main chart window.
+   * Displays trade status, breakout trigger, fixed SL, latent R, and background trend without overlapping the indicator name or markers.
 
 ### ⚙️ Parameters & Defaults
 
@@ -64,8 +65,8 @@
 | `InpColorBuy` | `color` | `clrLime` | Buy level and entry arrow color |
 | `InpColorSell` | `color` | `clrCrimson` | Sell level and entry arrow color |
 | `InpColorSL` | `color` | `clrRed` | Stop loss line color |
-| `InpShowPanel` | `bool` | `true` | Display HUD status panel |
-| `InpPanelCorner` | `ENUM_BASE_CORNER`| `CORNER_LEFT_UPPER` | HUD status panel corner position |
+| `InpShowStatus` | `bool` | `true` | Show status line in subwindow |
+| `InpStatusFontSize`| `int` | `9` | Status line font size |
 | `InpAlerts` | `bool` | `false` | Enable event-driven closed-bar alerts |
 | `InpEnablePush` | `bool` | `false` | Mobile push notifications |
 
@@ -94,8 +95,24 @@
    * **Entrée** : Déclenchée au prix `max(open, niveau)` à la cassure du niveau figé.
    * **Stop Loss Fixe** : Positionné à `(MM1280 + MM5120) / 2` à la barre d'entrée (doit respecter la distance minimale de 0.15 %).
    * **Sortie** : Clôture à -1.0R si le stop est touché, ou à la clôture de barre au passage à l'orange avec calcul du résultat en R (+X.XR).
-4. **Panneau Télémétrique sur le Graphique** :
-   * Affichage en direct de l'état du trade (en attente, armé, niveau d'entrée, trade en cours avec gain latent en R) et de la tendance de fond.
+4. **🖥️ Ligne d'État (Sous-fenêtre)** :
+   * Affichée sur **une seule ligne en haut à droite de la sous-fenêtre de l'indicateur**, libérant totalement la fenêtre principale du graphique.
+   * Affiche l'état du trade, le niveau de cassure, le SL fixe, le R latent et la tendance du ruban sans jamais recouvrir le nom de l'indicateur ni les marqueurs.
+
+### ⚙️ Paramètres Clés
+
+| Paramètre | Type | Défaut | Description |
+| :--- | :--- | :--- | :--- |
+| `InpLanguage` | `ENUM_APP_LANG` | `LANG_AUTO` | Détection automatique, English ou Français |
+| `InpMA1` | `int` | `80` | Période de la moyenne 1 (80) |
+| `InpMA2` | `int` | `320` | Période de la moyenne 2 (320) |
+| `InpMA3` | `int` | `1280` | Période de la moyenne 3 (1280) |
+| `InpMA4` | `int` | `5120` | Période de la moyenne 4 (5120) |
+| `InpFast` | `int` | `5` | Période moyenne rapide d'entrée (5) |
+| `InpSignal` | `int` | `20` | Période moyenne signal d'entrée (20) |
+| `InpShowStatus` | `bool` | `true` | Afficher la ligne d'état dans la sous-fenêtre |
+| `InpStatusFontSize`| `int` | `9` | Taille de la police de la ligne d'état |
+| `InpAlerts` | `bool` | `false` | Activer les alertes sur bougie fermée |
 
 ---
 
