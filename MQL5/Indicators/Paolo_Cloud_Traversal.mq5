@@ -292,6 +292,18 @@ int OnCalculate(const int rates_total,
       BufferTP2[i]       = EMPTY_VALUE;
       BufferExit[i]      = EMPTY_VALUE;
 
+      // Nettoyage intrabar de la bougie en cours pour éviter les signaux fantômes
+      if(prev_calculated > 0)
+      {
+         string tStr = IntegerToString((long)time[i]);
+         ObjectDelete(0, objPrefix + "BUY_" + tStr);
+         ObjectDelete(0, objPrefix + "SELL_" + tStr);
+         ObjectDelete(0, objPrefix + "TP1_" + tStr);
+         ObjectDelete(0, objPrefix + "TP2_" + tStr);
+         ObjectDelete(0, objPrefix + "SL_" + tStr);
+         ObjectDelete(0, objPrefix + "EXIT_" + tStr);
+      }
+
       if(i < maxRequiredBars - 1)
       {
          BufferRibbonVal[i]   = 0.0;
@@ -365,8 +377,9 @@ int OnCalculate(const int rates_total,
                BufferTP2[i]       = 1.25;
                DrawChartText("TP2", cTime, cHigh, "★ TP2 (1:3)", clrDarkOrange);
             }
-            // Sortie Finale Fin de Tendance (MM20 sous le nuage)
-            else if(m20Val < cloudBot)
+
+            // Sortie Finale Fin de Tendance (indépendante des TP, testée après)
+            if(st.trade.active && m20Val < cloudBot)
             {
                st.trade.active    = false;
                st.trade.exitEvent = 4; // Sortie finale
@@ -400,8 +413,9 @@ int OnCalculate(const int rates_total,
                BufferTP2[i]       = 1.25;
                DrawChartText("TP2", cTime, cLow, "★ TP2 (1:3)", clrDarkOrange);
             }
-            // Sortie Finale
-            else if(m20Val > cloudTop)
+
+            // Sortie Finale Fin de Tendance (indépendante des TP, testée après)
+            if(st.trade.active && m20Val > cloudTop)
             {
                st.trade.active    = false;
                st.trade.exitEvent = 4;
@@ -544,7 +558,8 @@ int OnCalculate(const int rates_total,
             else if(stClosed.trade.exitEvent == 3) ev = isFrench ? "TP2 ATTEINT (1:3)" : "TP2 HIT (1:3)";
             else if(stClosed.trade.exitEvent == 4) ev = isFrench ? "SORTIE FIN DE TENDANCE" : "END OF TREND EXIT";
 
-            string msg = StringFormat("[CLOUD] %s sur %s [%s]", ev, _Symbol, EnumToString(_Period));
+            string msg = isFrench ? StringFormat("[CLOUD] %s sur %s [%s]", ev, _Symbol, EnumToString(_Period))
+                                      : StringFormat("[CLOUD] %s on %s [%s]", ev, _Symbol, EnumToString(_Period));
             Alert(msg);
             if(InpEnablePush) SendNotification(msg);
          }
