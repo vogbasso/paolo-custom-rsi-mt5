@@ -46,6 +46,10 @@ $$\text{Plancher de Compression} = \min_{j \in [i - \text{Lookback} + 1, i]} \te
 
 ---
 
+📈 Étude / Study : [compression et expansion / squeeze and expansion](backtests/Backtest_Paolo_BBW_Compression.md)
+
+---
+
 ## 👤 Author & Copyright
 * **Author & Lead Developer**: **Vogel Sessien Paolo BASSO**
 * **Repository**: [paolo-mt5-indicators](https://github.com/vogbasso/paolo-mt5-indicators)

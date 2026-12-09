@@ -46,6 +46,10 @@
 
 ---
 
+📈 Backtest : [résultats historiques / historical results](backtests/Backtest_Paolo_Cloud_Traversal.md)
+
+---
+
 ## 👤 Author & Copyright
 * **Author & Lead Developer**: **Vogel Sessien Paolo BASSO**
 * **Repository**: [paolo-mt5-indicators](https://github.com/vogbasso/paolo-mt5-indicators)

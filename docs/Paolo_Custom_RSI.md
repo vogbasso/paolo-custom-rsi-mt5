@@ -138,6 +138,10 @@ Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux
 
 ---
 
+📈 Backtest : [résultats historiques / historical results](backtests/Backtest_Paolo_Custom_RSI.md)
+
+---
+
 ## 👤 Author & Copyright
 
 * **Author & Lead Developer**: **Vogel Sessien Paolo BASSO**

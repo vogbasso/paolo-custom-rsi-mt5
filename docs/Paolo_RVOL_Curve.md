@@ -39,6 +39,10 @@ Smoothed using a 2-period moving average to eliminate tick noise while preservin
 
 ---
 
+📈 Étude / Study : [volume relatif à l'entrée / relative volume at entry](backtests/Backtest_Paolo_RVOL_Curve.md)
+
+---
+
 ## 👤 Author & Copyright
 * **Author & Lead Developer**: **Vogel Sessien Paolo BASSO**
 * **Repository**: [paolo-mt5-indicators](https://github.com/vogbasso/paolo-mt5-indicators)
