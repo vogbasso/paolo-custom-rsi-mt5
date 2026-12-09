@@ -495,6 +495,8 @@ int OnCalculate(const int rates_total,
    if(InpFilterMode == FILTER_ON) filterActive = true;
    else if(InpFilterMode == FILTER_AUTO && _Period == PERIOD_M1) filterActive = true;
 
+   bool polFilterOK = true;
+
    if(filterActive && BarsCalculated(h_filt) < rates_total)
       return 0;
 
@@ -651,7 +653,7 @@ int OnCalculate(const int rates_total,
       BufferPolColor[i] = (st.polState == 1) ? 1 : (st.polState == -1 ? 0 : 2);
 
       // Check MM81920 Filter
-      bool polFilterOK = true;
+      polFilterOK = true;
       if(filterActive)
       {
          double fVal = mFilt[k];
