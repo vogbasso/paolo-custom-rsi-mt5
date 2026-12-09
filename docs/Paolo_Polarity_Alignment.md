@@ -76,3 +76,7 @@
 * **GitHub Profile**: [@vogbasso](https://github.com/vogbasso)
 * **Official Repository**: [paolo-mt5-indicators](https://github.com/vogbasso/paolo-mt5-indicators)
 * **Legal Copyright**: © 2026 Vogel Sessien Paolo BASSO — MIT License
+
+
+---
+📈 Backtest : [résultats historiques / historical results](backtests/Backtest_Paolo_Polarity_Alignment.md)

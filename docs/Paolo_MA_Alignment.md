@@ -136,3 +136,7 @@
 
 ## ⚠️ Disclaimer / Avertissement Légal
 Cet indicateur est un outil visuel d'analyse quantitative et de backtest visuel. Il ne constitue en aucun cas un conseil en investissement.
+
+
+---
+📈 Backtest : [résultats historiques / historical results](backtests/Backtest_Paolo_MA_Alignment.md)

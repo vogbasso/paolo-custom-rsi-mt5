@@ -122,3 +122,7 @@ Indicateur institutionnel de suivi de tendance basé sur un système à 3 moyenn
 
 ## ⚠️ Disclaimer / Avertissement Légal
 Les règles et résultats présentés sont issus de backtests quantitatifs rigoureux. Les performances passées ne préjugent pas des performances futures. Cet indicateur est un outil d'aide à la décision technique et ne constitue en aucun cas un conseil en investissement.
+
+
+---
+📈 Backtest : [résultats historiques / historical results](backtests/Backtest_Paolo_Polarity_Triple.md)
