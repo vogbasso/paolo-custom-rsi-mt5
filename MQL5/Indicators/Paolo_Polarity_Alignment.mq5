@@ -535,6 +535,8 @@ int OnCalculate(const int rates_total,
    if(ArraySize(g_stateHistory) < rates_total)
       ArrayResize(g_stateHistory, rates_total + 500);
 
+   bool lastPolFilterOK = true;
+
    for(int i = start; i < rates_total; i++)
    {
       BufferCross1280[i]    = EMPTY_VALUE;
@@ -1086,6 +1088,7 @@ int OnCalculate(const int rates_total,
          }
       }
 
+      lastPolFilterOK = polFilterOK;
       g_stateHistory[i] = st;
    }
 
@@ -1116,7 +1119,7 @@ int OnCalculate(const int rates_total,
    }
    else if(curSt.polState != 0)
    {
-      if(!polFilterOK)
+      if(!lastPolFilterOK)
          txtL1 = isFrench ? "POL: Filtre 81920 bloque" : "POL: Filter 81920 blocks";
       else if(curSt.setupE1.freezeLevel > 0.0)
          txtL1 = StringFormat("POL: Cassure %s | SL %s", DoubleToString(curSt.setupE1.freezeLevel, _Digits), DoubleToString(curSt.prevExt, _Digits));
@@ -1188,15 +1191,8 @@ int OnCalculate(const int rates_total,
             if(InpEnablePush) SendNotification(fullAlert);
          }
 
-         // 2. [POL1] Événements
-         if(!stPrior.tradeE1.active && stClosed.tradeE1.active)
-         {
-            string alertMsg = StringFormat("[POL1] Signal %s %s | SL: %s", (stClosed.tradeE1.tradeDir==1?"ACHAT":"VENTE"), DoubleToString(stClosed.tradeE1.entryPrice, _Digits), DoubleToString(stClosed.tradeE1.slPrice, _Digits));
-            string fullAlert = StringFormat("%s [%s] [%s]", alertMsg, _Symbol, EnumToString(_Period));
-            Alert(fullAlert);
-            if(InpEnablePush) SendNotification(fullAlert);
-         }
-         if(stPrior.tradeE1.active && !stClosed.tradeE1.active)
+         // 2. [POL1] Événements (Sortie traitée avant éventuelle ré-entrée)
+         if(stClosed.tradeE1.exitReason != 0)
          {
             string alertMsg = "";
             if(stClosed.tradeE1.exitReason == 1)
@@ -1211,16 +1207,16 @@ int OnCalculate(const int rates_total,
                if(InpEnablePush) SendNotification(fullAlert);
             }
          }
-
-         // 3. [POL2] Événements
-         if(!stPrior.tradeD2.active && stClosed.tradeD2.active)
+         if(stClosed.tradeE1.active && (!stPrior.tradeE1.active || stClosed.tradeE1.entryTime != stPrior.tradeE1.entryTime))
          {
-            string alertMsg = StringFormat("[POL2] Signal %s D2 %s | SL: %s", (stClosed.tradeD2.tradeDir==1?"ACHAT":"VENTE"), DoubleToString(stClosed.tradeD2.entryPrice, _Digits), DoubleToString(stClosed.tradeD2.slPrice, _Digits));
+            string alertMsg = StringFormat("[POL1] Signal %s %s | SL: %s", (stClosed.tradeE1.tradeDir==1?"ACHAT":"VENTE"), DoubleToString(stClosed.tradeE1.entryPrice, _Digits), DoubleToString(stClosed.tradeE1.slPrice, _Digits));
             string fullAlert = StringFormat("%s [%s] [%s]", alertMsg, _Symbol, EnumToString(_Period));
             Alert(fullAlert);
             if(InpEnablePush) SendNotification(fullAlert);
          }
-         if(stPrior.tradeD2.active && !stClosed.tradeD2.active)
+
+         // 3. [POL2] Événements (Sortie traitée avant éventuelle ré-entrée)
+         if(stClosed.tradeD2.exitReason != 0)
          {
             string alertMsg = "";
             if(stClosed.tradeD2.exitReason == 1)
@@ -1235,16 +1231,16 @@ int OnCalculate(const int rates_total,
                if(InpEnablePush) SendNotification(fullAlert);
             }
          }
-
-         // 4. [ALI] Événements
-         if(!stPrior.tradeALI.active && stClosed.tradeALI.active)
+         if(stClosed.tradeD2.active && (!stPrior.tradeD2.active || stClosed.tradeD2.entryTime != stPrior.tradeD2.entryTime))
          {
-            string alertMsg = StringFormat("[ALI] Signal %s %s | SL: %s", (stClosed.tradeALI.tradeDir==1?"ACHAT":"VENTE"), DoubleToString(stClosed.tradeALI.entryPrice, _Digits), DoubleToString(stClosed.tradeALI.slPrice, _Digits));
+            string alertMsg = StringFormat("[POL2] Signal %s D2 %s | SL: %s", (stClosed.tradeD2.tradeDir==1?"ACHAT":"VENTE"), DoubleToString(stClosed.tradeD2.entryPrice, _Digits), DoubleToString(stClosed.tradeD2.slPrice, _Digits));
             string fullAlert = StringFormat("%s [%s] [%s]", alertMsg, _Symbol, EnumToString(_Period));
             Alert(fullAlert);
             if(InpEnablePush) SendNotification(fullAlert);
          }
-         if(stPrior.tradeALI.active && !stClosed.tradeALI.active)
+
+         // 4. [ALI] Événements (Sortie traitée avant éventuelle ré-entrée)
+         if(stClosed.tradeALI.exitReason != 0)
          {
             string alertMsg = "";
             if(stClosed.tradeALI.exitReason == 1)
@@ -1262,6 +1258,13 @@ int OnCalculate(const int rates_total,
                Alert(fullAlert);
                if(InpEnablePush) SendNotification(fullAlert);
             }
+         }
+         if(stClosed.tradeALI.active && (!stPrior.tradeALI.active || stClosed.tradeALI.entryTime != stPrior.tradeALI.entryTime))
+         {
+            string alertMsg = StringFormat("[ALI] Signal %s %s | SL: %s", (stClosed.tradeALI.tradeDir==1?"ACHAT":"VENTE"), DoubleToString(stClosed.tradeALI.entryPrice, _Digits), DoubleToString(stClosed.tradeALI.slPrice, _Digits));
+            string fullAlert = StringFormat("%s [%s] [%s]", alertMsg, _Symbol, EnumToString(_Period));
+            Alert(fullAlert);
+            if(InpEnablePush) SendNotification(fullAlert);
          }
 
          lastAlertTime = barTime;
