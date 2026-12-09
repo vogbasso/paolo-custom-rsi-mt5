@@ -116,6 +116,11 @@ input int                InpSignalArrowSize  = 4;           // Taille des flèch
 input double             InpSignalArrowLevel = 92.0;        // Hauteur des flèches (80-98) / Arrow level (80-98)
 input bool               InpAlertOnSignal    = true;        // Alerte sur signal (même flèches masquées) / Signal alert (even if arrows hidden)
 
+input group "=== 2b. Filtre de tendance (facteur 16) / Trend filter (factor 16) ==="
+input bool               InpUseTrendFilter   = false;       // Filtrer les flèches avec une MM / Filter arrows with an MA
+input int                InpTrendMAPeriod    = 320;         // Période de la MM du filtre / Filter MA period
+input ENUM_MA_METHOD     InpTrendMAMethod    = MODE_SMA;    // Méthode de la MM du filtre / Filter MA method
+
 input group "=== 3. Aperçu Volume & RVOL / Volume & RVOL Telemetry ==="
 input bool               InpShowRVOLText     = true;        // Vol & RVOL dans le badge / Vol & RVOL in badge
 input bool               InpRVOLProrata      = true;        // RVOL au prorata des heures de cotation / RVOL pro-rata (trading hours)
@@ -187,6 +192,8 @@ double BufferSellSignal[];
 double BufferState[];
 
 int      h_rsi;
+int      h_trendMA = INVALID_HANDLE;
+double   TrendMABuffer[];
 bool     isFrench = false;
 bool     firstRun = true;
 string   objHudBG   = "Paolo_RSI_HUD_BG";
@@ -431,6 +438,17 @@ int OnInit()
       return INIT_FAILED;
    }
 
+   if(InpUseTrendFilter)
+   {
+      h_trendMA = iMA(_Symbol, _Period, InpTrendMAPeriod, 0, InpTrendMAMethod, PRICE_CLOSE);
+      if(h_trendMA == INVALID_HANDLE)
+      {
+         Print(isFrench ? "Erreur création handle MM du filtre." : "Failed to create filter MA handle.");
+         return INIT_FAILED;
+      }
+      ArraySetAsSeries(TrendMABuffer, false);
+   }
+
    return INIT_SUCCEEDED;
 }
 
@@ -440,6 +458,7 @@ int OnInit()
 void OnDeinit(const int reason)
 {
    IndicatorRelease(h_rsi);
+   if(h_trendMA != INVALID_HANDLE) IndicatorRelease(h_trendMA);
    ObjectDelete(0, objHudBG);
    ObjectDelete(0, objHudTXT1);
    ObjectDelete(0, objHudTXT2);
@@ -538,6 +557,18 @@ void DrawHUD(string block1, string block2, color textColor, color bgColor, color
 }
 
 //+------------------------------------------------------------------+
+//| Helper Filtre de Tendance                                        |
+//+------------------------------------------------------------------+
+bool TrendFilterOK(const int i, const int dir, const double &close[])
+{
+   if(!InpUseTrendFilter) return true;
+   if(i < InpTrendMAPeriod - 1) return false;
+   double ma = TrendMABuffer[i];
+   if(ma == EMPTY_VALUE || ma <= 0.0) return false;
+   return (dir > 0) ? (close[i] > ma) : (close[i] < ma);
+}
+
+//+------------------------------------------------------------------+
 //| Custom indicator iteration function                              |
 //+------------------------------------------------------------------+
 int OnCalculate(const int rates_total,
@@ -562,6 +593,14 @@ int OnCalculate(const int rates_total,
    int copied = CopyBuffer(h_rsi, 0, 0, rates_total, RSIBuffer);
    if(copied <= 0)
       return 0;
+
+   if(InpUseTrendFilter)
+   {
+      if(BarsCalculated(h_trendMA) < rates_total)
+         return 0;
+      if(CopyBuffer(h_trendMA, 0, 0, rates_total, TrendMABuffer) != rates_total)
+         return 0;
+   }
 
    // First valid calculated bar index
    int firstValid = InpRSIPeriod;
@@ -712,7 +751,8 @@ int OnCalculate(const int rates_total,
             if(InpSignalDirection != DIR_BUY_ONLY)
             {
                if(!InpArrowsClosedOnly || i < rates_total - 1)
-                  BufferSellSignal[i] = InpSignalArrowLevel;
+                  if(TrendFilterOK(i, -1, close))
+                     BufferSellSignal[i] = InpSignalArrowLevel;
             }
          }
          currState = 1; // State machine ALWAYS tracked in both directions
@@ -725,7 +765,8 @@ int OnCalculate(const int rates_total,
             if(InpSignalDirection != DIR_SELL_ONLY)
             {
                if(!InpArrowsClosedOnly || i < rates_total - 1)
-                  BufferBuySignal[i] = InpSignalArrowLevel;
+                  if(TrendFilterOK(i, +1, close))
+                     BufferBuySignal[i] = InpSignalArrowLevel;
             }
          }
          currState = 2; // State machine ALWAYS tracked in both directions
@@ -915,8 +956,8 @@ int OnCalculate(const int rates_total,
       {
          int stNow  = (int)BufferState[lastClosedBar];
          int stPrev = (lastClosedBar > 0) ? (int)BufferState[lastClosedBar - 1] : 0;
-         bool rawBuy  = (stPrev == 1 && stNow == 2);
-         bool rawSell = (stPrev == 2 && stNow == 1);
+         bool rawBuy  = (stPrev == 1 && stNow == 2) && TrendFilterOK(lastClosedBar, +1, close);
+         bool rawSell = (stPrev == 2 && stNow == 1) && TrendFilterOK(lastClosedBar, -1, close);
 
          bool signalFired = false;
          string signalMsg = "";

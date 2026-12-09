@@ -59,6 +59,9 @@ An institutional-grade, multi-buffer Relative Strength Index (RSI) featuring **F
 | `InpShowSignals` | `true` | Afficher les signaux / Show signals |
 | `InpSignalDirection` | `DIR_BOTH` | Sens des signaux / Signal direction (Both, Buy only, Sell only) |
 | `InpArrowsClosedOnly` | `true` | Flèches sur bougie fermée uniquement / Arrows on closed bars only |
+| `InpUseTrendFilter` | `false` | Filtrer les flèches avec une MM (facteur 16) / Filter arrows with an MA (factor 16) |
+| `InpTrendMAPeriod` | `320` | Période de la MM du filtre / Filter MA period |
+| `InpTrendMAMethod` | `MODE_SMA` | Méthode de la MM du filtre / Filter MA method |
 | `InpColorSignalBuy` | `clrLime` | Couleur flèche achat / Buy arrow color |
 | `InpColorSignalSell` | `clrRed` | Couleur flèche vente / Sell arrow color |
 | `InpArrowCodeBuy` | `233` | Code flèche achat (Wingdings 233) / Buy arrow code |
@@ -124,6 +127,9 @@ Un indicateur RSI de niveau institutionnel pour MetaTrader 5 combinant **Signaux
 | `InpShowSignals` | `true` | Afficher les signaux / Show signals |
 | `InpSignalDirection` | `DIR_BOTH` | Sens des signaux / Signal direction (Les 2 sens, Achat uniquement, Vente uniquement) |
 | `InpArrowsClosedOnly` | `true` | Flèches sur bougie fermée uniquement / Arrows on closed bars only |
+| `InpUseTrendFilter` | `false` | Filtrer les flèches avec une MM (facteur 16) / Filter arrows with an MA (factor 16) |
+| `InpTrendMAPeriod` | `320` | Période de la MM du filtre / Filter MA period |
+| `InpTrendMAMethod` | `MODE_SMA` | Méthode de la MM du filtre / Filter MA method |
 | `InpSignalArrowLevel` | `92.0` | Hauteur des flèches (80-98) / Arrow level (80-98) |
 | `InpColorSignalBuy` | `clrLime` | Couleur flèche achat / Buy arrow color |
 | `InpColorSignalSell` | `clrRed` | Couleur flèche vente / Sell arrow color |
