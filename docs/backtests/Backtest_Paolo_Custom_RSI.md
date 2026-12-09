@@ -43,6 +43,26 @@ Test of the **full-cycle arrows** of the indicator (RSI 21). The indicator displ
 
 Much worse everywhere: gold H1 buys −2 R (instead of +50 R), Bitcoin H1 buys +13 R (instead of +145 R), Bitcoin M15 buys −20 R (instead of +243 R). The cycle must be held until the opposite zone.
 
+### Trend filter: price above MA320 (factor 16)
+
+Optional filter (`InpUseTrendFilter`): a buy arrow is kept only if the close is above the MA320 (MA20 × 16), a sell arrow only if it is below. Buy arrows, exit in the opposite zone. Gold data: MetaTrader 5 export, 2004 → 2026 (H1 from 2009).
+
+| Market | Timeframe | Filter | Trades | Winners | Total | Max drawdown | Losing years | Max losing streak |
+|---|---|---|---|---|---|---|---|---|
+| Gold | H4 | none | 56 | 57 % | +42.5 R | 2.3 R | 6 / 22 | 4 |
+| Gold | H4 | **price > MA320** | 43 | **63 %** | **+42.9 R** | **1.4 R** | 6 / 21 | **2** |
+| Gold | H1 | none | 180 | 38 % | +42.7 R | 9.5 R | 5 / 17 | 6 |
+| Gold | H1 | price > MA320 | 135 | 39 % | +34.6 R | **4.3 R** | 4 / 17 | 5 |
+| Bitcoin | H4 | none | 55 | 55 % | +113.0 R | 2.5 R | 5 / 15 | 4 |
+| Bitcoin | H4 | price > MA320 | 31 | 65 % | +88.3 R | 1.6 R | 5 / 14 | 3 |
+| Bitcoin | H1 | none | 209 | 43 % | +146.3 R | 6.8 R | 3 / 15 | 6 |
+| Bitcoin | H1 | price > MA320 | 165 | 44 % | +123.3 R | 10.8 R | 4 / 15 | 7 |
+
+- **Gold H4**: same profit with a drawdown almost halved and never more than 2 losses in a row — the best configuration tested.
+- Gold H1 and Bitcoin H4: lower drawdown for a lower total. Bitcoin H1: the filter does not help.
+- Two other factor-16 filters were tested and kept out: MA20 > MA320 (too restrictive) and RSI 336 > 50 (mixed).
+- D1: almost every signal passes the filter, no change.
+
 ### Reading the results
 
 - The full-cycle arrow works as a **trend-following signal on buys**: low win rate (38-42 % on M15 / H1) offset by large winners.
@@ -86,6 +106,26 @@ Test des **flèches de cycle complet** de l'indicateur (RSI 21). L'indicateur af
 ### Sortie au retour du RSI à 50
 
 Nettement moins bon partout : achats or H1 −2 R (au lieu de +50 R), achats Bitcoin H1 +13 R (au lieu de +145 R), achats Bitcoin M15 −20 R (au lieu de +243 R). Il faut garder le cycle jusqu'à la zone opposée.
+
+### Filtre de tendance : prix au-dessus de la MM320 (facteur 16)
+
+Filtre optionnel (`InpUseTrendFilter`) : une flèche d'achat n'est gardée que si la clôture est au-dessus de la MM320 (MM20 × 16), une flèche de vente seulement si elle est en dessous. Flèches d'achat, sortie dans la zone opposée. Données or : export MetaTrader 5, 2004 → 2026 (H1 depuis 2009).
+
+| Marché | Unité de temps | Filtre | Trades | Gagnants | Total | Baisse max | Années perdantes | Série de pertes max |
+|---|---|---|---|---|---|---|---|---|
+| Or | H4 | aucun | 56 | 57 % | +42,5 R | 2,3 R | 6 / 22 | 4 |
+| Or | H4 | **prix > MM320** | 43 | **63 %** | **+42,9 R** | **1,4 R** | 6 / 21 | **2** |
+| Or | H1 | aucun | 180 | 38 % | +42,7 R | 9,5 R | 5 / 17 | 6 |
+| Or | H1 | prix > MM320 | 135 | 39 % | +34,6 R | **4,3 R** | 4 / 17 | 5 |
+| Bitcoin | H4 | aucun | 55 | 55 % | +113,0 R | 2,5 R | 5 / 15 | 4 |
+| Bitcoin | H4 | prix > MM320 | 31 | 65 % | +88,3 R | 1,6 R | 5 / 14 | 3 |
+| Bitcoin | H1 | aucun | 209 | 43 % | +146,3 R | 6,8 R | 3 / 15 | 6 |
+| Bitcoin | H1 | prix > MM320 | 165 | 44 % | +123,3 R | 10,8 R | 4 / 15 | 7 |
+
+- **Or H4** : même gain avec une baisse presque divisée par deux et jamais plus de 2 pertes d'affilée — la meilleure configuration testée.
+- Or H1 et Bitcoin H4 : baisse plus faible pour un total plus faible. Bitcoin H1 : le filtre n'aide pas.
+- Deux autres filtres facteur 16 ont été testés et écartés : MM20 > MM320 (trop restrictif) et RSI 336 > 50 (mitigé).
+- D1 : presque tous les signaux passent le filtre, aucun changement.
 
 ### Lecture
 
