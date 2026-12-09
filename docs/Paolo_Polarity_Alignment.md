@@ -33,6 +33,8 @@
 ### 🌟 System 2: Alignment System Rules
 * **Cascading Ribbon**: Strict alignment `MA80 > 320 > 1280 > 5120` (Green), deep pullback / 1280 cross exit (Orange), strict bearish inverse (Red).
 * **Pullback & Breakout**: MA5 / MA20 pullback breakout, stop fixed at `(MA1280 + MA5120) / 2`.
+* **MA 81920 Filter (Alignment)**: Optional independent filter (`InpFilterModeALI = FILTER_AUTO`). Active in M1 by default (halves max drawdown from $3,492 to $1,753 on Gold M1 and $1,233 to $600 on BTC M1). Set to `FILTER_OFF` to allow counter-trend ALI trades against MA 81920.
+  * Note: The Polarity filter and Alignment filter are completely independent.
 
 ---
 
@@ -62,6 +64,8 @@
 ### 🌟 Système 2 : Règles de l'Alignement
 * **Ruban Strict avec Maintien** : Vert à l'alignement strict `MM80 > 320 > 1280 > 5120`, orange sur pullback profond ou croisement 1280/5120, rouge symétrique.
 * **Trade Virtuel** : Pullback MM5 / MM20, stop au milieu MM1280 / MM5120, sortie à la première barre orange.
+* **Filtre MM81920 (Alignement)** : Filtre indépendant optionnel (`InpFilterModeALI = FILTER_AUTO`). Actif par défaut en M1 (divise le drawdown max par deux : de 3 492 $ à 1 753 $ sur Gold M1 et de 1 233 $ à 600 $ sur BTC M1). Mettre sur `FILTER_OFF` pour autoriser les trades ALI à contre-tendance de la MM81920 (ex. en mode « achat seulement » ou « vente seulement »).
+  * Remarque : Les filtres de la polarité et de l'alignement sont totalement indépendants.
 
 ---
 

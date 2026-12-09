@@ -84,7 +84,8 @@ input ENUM_APPLIED_PRICE InpPrice               = PRICE_CLOSE;  // Prix appliqu�
 input group "=== 2. Système 1 : Polarité / System 1: Polarity ==="
 input bool               InpShowPOL             = true;         // [✔] Afficher Système Polarité / Show Polarity
 input ENUM_TRADE_DIR     InpDirectionPOL        = DIR_BOTH;     // Direction autorisée POL / Allowed POL Direction
-input ENUM_FILTER_MODE   InpFilterMode          = FILTER_AUTO;  // Filtre MM81920 Polarité / Polarity Filter
+input ENUM_FILTER_MODE   InpFilterMode          = FILTER_AUTO;  // Filtre MM81920 — Polarité / Polarity Filter
+input ENUM_FILTER_MODE   InpFilterModeALI       = FILTER_AUTO;  // Filtre MM81920 — Alignement / Alignment Filter
 input bool               InpEnableEntry1        = true;         // [✔] Activer Entrée 1 (Polarité) / Enable Entry 1
 input bool               InpEnableD2            = true;         // [✔] Activer Entrée D2 (Deuxième Position) / Enable D2
 input double             InpMinSLPercent        = 0.15;         // Distance SL min (% du prix) / Min SL Dist (%)
@@ -494,9 +495,9 @@ int OnCalculate(const int rates_total,
       BarsCalculated(h_atr) < rates_total)
       return 0;
 
-   bool filterActive = false;
-   if(InpFilterMode == FILTER_ON) filterActive = true;
-   else if(InpFilterMode == FILTER_AUTO && _Period == PERIOD_M1) filterActive = true;
+   bool filterActivePOL = (InpFilterMode == FILTER_ON || (InpFilterMode == FILTER_AUTO && _Period == PERIOD_M1));
+   bool filterActiveALI = (InpFilterModeALI == FILTER_ON || (InpFilterModeALI == FILTER_AUTO && _Period == PERIOD_M1));
+   bool filterActive    = (filterActivePOL || filterActiveALI);
 
    if(filterActive && BarsCalculated(h_filt) < rates_total)
       return 0;
@@ -536,6 +537,7 @@ int OnCalculate(const int rates_total,
       ArrayResize(g_stateHistory, rates_total + 500);
 
    bool lastPolFilterOK = true;
+   bool lastAliFilterOK = true;
 
    for(int i = start; i < rates_total; i++)
    {
@@ -666,9 +668,9 @@ int OnCalculate(const int rates_total,
       BufferPolHigh[i] = 1.5;
       BufferPolColor[i] = (st.polState == 1) ? 1 : (st.polState == -1 ? 0 : 2);
 
-      // Check MM81920 Filter
+      // Check MM81920 Filter (Polarity)
       bool polFilterOK = true;
-      if(filterActive)
+      if(filterActivePOL)
       {
          double fVal = mFilt[k];
          if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE)
@@ -969,33 +971,51 @@ int OnCalculate(const int rates_total,
                   double plannedSL = (val3 + val4) / 2.0;
                   if(cHigh > st.aliFreezeLevel)
                   {
-                     double entryP = MathMax(cOpen, st.aliFreezeLevel);
-                     double slDist = entryP - plannedSL;
-                     if(plannedSL < entryP && (slDist / entryP) >= (InpMinSLPercent / 100.0))
+                     bool passFilt = true;
+                     if(filterActiveALI)
                      {
-                        st.tradeALI.active      = true;
-                        st.tradeALI.tradeDir    = 1;
-                        st.tradeALI.entryTime   = cTime;
-                        st.tradeALI.entryPrice  = entryP;
-                        st.tradeALI.slPrice     = plannedSL;
-                        st.tradeALI.initialRisk = slDist;
+                        double fVal = mFilt[k];
+                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || cClose <= fVal)
+                           passFilt = false;
+                     }
 
-                        color cAli = InpColorAliBuy; // Point 5
+                     if(!passFilt)
+                     {
                         double markP = cLow - InpPriceMarkOffsetATR * curATR;
-                        DrawSignal("AL_E_" + IntegerToString((long)cTime), cTime, markP, 233, cAli, "ALI Achat " + DoubleToString(entryP, _Digits), true, curATR);
-
-                        string slTag = "AL_SL_" + IntegerToString((long)cTime);
-                        DrawHLineSegment(slTag, cTime, cTime, plannedSL, cAli, STYLE_SOLID, 2, "SL ALI");
-                        DrawCustomText("AL_SL_TXT_" + IntegerToString((long)cTime), cTime, plannedSL, "ALI SL " + DoubleToString(plannedSL, _Digits), cAli, ANCHOR_LEFT_LOWER);
+                        DrawSignal("AL_IGN_" + IntegerToString((long)cTime), cTime, markP, 251, clrGray, "ALI Filtré 81920", true, curATR);
                         DeleteHLineSegment("AL_LVL_WAIT");
                         objChanged = true;
                      }
                      else
                      {
-                        double markP = cLow - InpPriceMarkOffsetATR * curATR;
-                        DrawSignal("AL_IGN_" + IntegerToString((long)cTime), cTime, markP, 251, clrGray, "ALI Ignoré", true, curATR);
-                        DeleteHLineSegment("AL_LVL_WAIT");
-                        objChanged = true;
+                        double entryP = MathMax(cOpen, st.aliFreezeLevel);
+                        double slDist = entryP - plannedSL;
+                        if(plannedSL < entryP && (slDist / entryP) >= (InpMinSLPercent / 100.0))
+                        {
+                           st.tradeALI.active      = true;
+                           st.tradeALI.tradeDir    = 1;
+                           st.tradeALI.entryTime   = cTime;
+                           st.tradeALI.entryPrice  = entryP;
+                           st.tradeALI.slPrice     = plannedSL;
+                           st.tradeALI.initialRisk = slDist;
+
+                           color cAli = InpColorAliBuy; // Point 5
+                           double markP = cLow - InpPriceMarkOffsetATR * curATR;
+                           DrawSignal("AL_E_" + IntegerToString((long)cTime), cTime, markP, 233, cAli, "ALI Achat " + DoubleToString(entryP, _Digits), true, curATR);
+
+                           string slTag = "AL_SL_" + IntegerToString((long)cTime);
+                           DrawHLineSegment(slTag, cTime, cTime, plannedSL, cAli, STYLE_SOLID, 2, "SL ALI");
+                           DrawCustomText("AL_SL_TXT_" + IntegerToString((long)cTime), cTime, plannedSL, "ALI SL " + DoubleToString(plannedSL, _Digits), cAli, ANCHOR_LEFT_LOWER);
+                           DeleteHLineSegment("AL_LVL_WAIT");
+                           objChanged = true;
+                        }
+                        else
+                        {
+                           double markP = cLow - InpPriceMarkOffsetATR * curATR;
+                           DrawSignal("AL_IGN_" + IntegerToString((long)cTime), cTime, markP, 251, clrGray, "ALI Ignoré", true, curATR);
+                           DeleteHLineSegment("AL_LVL_WAIT");
+                           objChanged = true;
+                        }
                      }
                      st.aliArmState = 0; st.aliFreezeLevel = 0.0;
                   }
@@ -1015,33 +1035,51 @@ int OnCalculate(const int rates_total,
                   double plannedSL = (val3 + val4) / 2.0;
                   if(cLow < st.aliFreezeLevel)
                   {
-                     double entryP = MathMin(cOpen, st.aliFreezeLevel);
-                     double slDist = plannedSL - entryP;
-                     if(plannedSL > entryP && (slDist / entryP) >= (InpMinSLPercent / 100.0))
+                     bool passFilt = true;
+                     if(filterActiveALI)
                      {
-                        st.tradeALI.active      = true;
-                        st.tradeALI.tradeDir    = -1;
-                        st.tradeALI.entryTime   = cTime;
-                        st.tradeALI.entryPrice  = entryP;
-                        st.tradeALI.slPrice     = plannedSL;
-                        st.tradeALI.initialRisk = slDist;
+                        double fVal = mFilt[k];
+                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || cClose >= fVal)
+                           passFilt = false;
+                     }
 
-                        color cAli = InpColorAliSell; // Point 5
+                     if(!passFilt)
+                     {
                         double markP = cHigh + InpPriceMarkOffsetATR * curATR;
-                        DrawSignal("AL_E_" + IntegerToString((long)cTime), cTime, markP, 234, cAli, "ALI Vente " + DoubleToString(entryP, _Digits), false, curATR);
-
-                        string slTag = "AL_SL_" + IntegerToString((long)cTime);
-                        DrawHLineSegment(slTag, cTime, cTime, plannedSL, cAli, STYLE_SOLID, 2, "SL ALI");
-                        DrawCustomText("AL_SL_TXT_" + IntegerToString((long)cTime), cTime, plannedSL, "ALI SL " + DoubleToString(plannedSL, _Digits), cAli, ANCHOR_LEFT_UPPER);
+                        DrawSignal("AL_IGN_" + IntegerToString((long)cTime), cTime, markP, 251, clrGray, "ALI Filtré 81920", false, curATR);
                         DeleteHLineSegment("AL_LVL_WAIT");
                         objChanged = true;
                      }
                      else
                      {
-                        double markP = cHigh + InpPriceMarkOffsetATR * curATR;
-                        DrawSignal("AL_IGN_" + IntegerToString((long)cTime), cTime, markP, 251, clrGray, "ALI Ignoré", false, curATR);
-                        DeleteHLineSegment("AL_LVL_WAIT");
-                        objChanged = true;
+                        double entryP = MathMin(cOpen, st.aliFreezeLevel);
+                        double slDist = plannedSL - entryP;
+                        if(plannedSL > entryP && (slDist / entryP) >= (InpMinSLPercent / 100.0))
+                        {
+                           st.tradeALI.active      = true;
+                           st.tradeALI.tradeDir    = -1;
+                           st.tradeALI.entryTime   = cTime;
+                           st.tradeALI.entryPrice  = entryP;
+                           st.tradeALI.slPrice     = plannedSL;
+                           st.tradeALI.initialRisk = slDist;
+
+                           color cAli = InpColorAliSell; // Point 5
+                           double markP = cHigh + InpPriceMarkOffsetATR * curATR;
+                           DrawSignal("AL_E_" + IntegerToString((long)cTime), cTime, markP, 234, cAli, "ALI Vente " + DoubleToString(entryP, _Digits), false, curATR);
+
+                           string slTag = "AL_SL_" + IntegerToString((long)cTime);
+                           DrawHLineSegment(slTag, cTime, cTime, plannedSL, cAli, STYLE_SOLID, 2, "SL ALI");
+                           DrawCustomText("AL_SL_TXT_" + IntegerToString((long)cTime), cTime, plannedSL, "ALI SL " + DoubleToString(plannedSL, _Digits), cAli, ANCHOR_LEFT_UPPER);
+                           DeleteHLineSegment("AL_LVL_WAIT");
+                           objChanged = true;
+                        }
+                        else
+                        {
+                           double markP = cHigh + InpPriceMarkOffsetATR * curATR;
+                           DrawSignal("AL_IGN_" + IntegerToString((long)cTime), cTime, markP, 251, clrGray, "ALI Ignoré", false, curATR);
+                           DeleteHLineSegment("AL_LVL_WAIT");
+                           objChanged = true;
+                        }
                      }
                      st.aliArmState = 0; st.aliFreezeLevel = 0.0;
                   }
@@ -1088,7 +1126,24 @@ int OnCalculate(const int rates_total,
          }
       }
 
+      // Evaluation aliFilterOK
+      bool aliFilterOK = true;
+      if(filterActiveALI)
+      {
+         double fVal = mFilt[k];
+         if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE)
+            aliFilterOK = false;
+         else
+         {
+            if(st.aliArmState == 1 && cClose <= fVal) aliFilterOK = false;
+            else if(st.aliArmState == -1 && cClose >= fVal) aliFilterOK = false;
+            else if(st.aliRibbonState == 1 && cClose <= fVal) aliFilterOK = false;
+            else if(st.aliRibbonState == -1 && cClose >= fVal) aliFilterOK = false;
+         }
+      }
+
       lastPolFilterOK = polFilterOK;
+      lastAliFilterOK = aliFilterOK;
       g_stateHistory[i] = st;
    }
 
@@ -1149,8 +1204,16 @@ int OnCalculate(const int rates_total,
    }
    else if(curSt.aliArmState != 0 && curSt.aliFreezeLevel > 0.0)
    {
-      double plannedSL = (a3[rates_total - 1 - base_idx] + a4[rates_total - 1 - base_idx]) / 2.0;
-      txtL2 = StringFormat("ALI: Cassure %s | SL %s", DoubleToString(curSt.aliFreezeLevel, _Digits), DoubleToString(plannedSL, _Digits));
+      if(!lastAliFilterOK)
+      {
+         txtL2 = isFrench ? StringFormat("ALI: Cassure %s | Filtre 81920 bloque", DoubleToString(curSt.aliFreezeLevel, _Digits))
+                          : StringFormat("ALI: Breakout %s | Filter 81920 blocks", DoubleToString(curSt.aliFreezeLevel, _Digits));
+      }
+      else
+      {
+         double plannedSL = (a3[rates_total - 1 - base_idx] + a4[rates_total - 1 - base_idx]) / 2.0;
+         txtL2 = StringFormat("ALI: Cassure %s | SL %s", DoubleToString(curSt.aliFreezeLevel, _Digits), DoubleToString(plannedSL, _Digits));
+      }
    }
    else if(curSt.aliArmState != 0)
    {
