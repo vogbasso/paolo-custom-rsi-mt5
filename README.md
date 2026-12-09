@@ -17,6 +17,7 @@ A professional suite of quantitative trading indicators for MetaTrader 5 (MT5), 
 | **Paolo Polarity Double** | Trend following & breakout engine on 2 long-term MAs (1280 / 5120 Cloud). Tracks polarity extremes, dynamic stop losses, and execution pullbacks. | [Read Docs](docs/Paolo_Polarity_Double.md) | Quantitative Core |
 | **Paolo Polarity Triple** | 3-MA Polarity suite (320 intermediate filter + 1280 / 5120 Cloud). Multi-horizon momentum with strict pullback entries. | [Read Docs](docs/Paolo_Polarity_Triple.md) | Quantitative Core |
 | **Paolo MA Alignment** | Complete 4-MA execution system: strict-with-hold ribbon, realignment markers, virtual trade engine (5/20 pullback, midpoint SL, R-multiple exit). | [Read Docs](docs/Paolo_MA_Alignment.md) | Quantitative Core |
+| **Paolo Polarity + Alignment** | Dual-system execution hub: 3-MA Polarity (E1 + D2) & 4-MA Alignment ribbon with synchronized virtual trade tracking. | [Read Docs](docs/Paolo_Polarity_Alignment.md) | Quantitative Core |
 
 ---
 
