@@ -131,23 +131,27 @@ int OnCalculate(const int rates_total,
    if(BarsCalculated(handleBollinger) < rates_total)
       return 0;
 
-   int start = (prev_calculated == 0) ? 0 : prev_calculated - 1;
+   // Indexation depuis la barre courante (0 = bougie en cours)
+   int start   = (prev_calculated == 0) ? 0 : prev_calculated - 1;
    int to_copy = (prev_calculated == 0) ? rates_total : (rates_total - start);
+   if(to_copy > rates_total) to_copy = rates_total;
 
    double upper[], lower[], middle[];
    ArraySetAsSeries(upper, false);
    ArraySetAsSeries(lower, false);
    ArraySetAsSeries(middle, false);
 
-   if(CopyBuffer(handleBollinger, UPPER_BAND, start, to_copy, upper) != to_copy ||
-      CopyBuffer(handleBollinger, LOWER_BAND, start, to_copy, lower) != to_copy ||
-      CopyBuffer(handleBollinger, BASE_LINE,  start, to_copy, middle) != to_copy)
+   if(CopyBuffer(handleBollinger, UPPER_BAND, 0, to_copy, upper) != to_copy ||
+      CopyBuffer(handleBollinger, LOWER_BAND, 0, to_copy, lower) != to_copy ||
+      CopyBuffer(handleBollinger, BASE_LINE,  0, to_copy, middle) != to_copy)
       return 0;
+
+   int base_idx = rates_total - to_copy;
 
    // 1. Calcul incrémental du BBW (Gauche -> Droite)
    for(int i = start; i < rates_total; i++)
    {
-      int k = i - start;
+      int k = i - base_idx;
       if(i < InpBandsPeriod - 1)
       {
          ExtBBWBuffer[i] = EMPTY_VALUE;
@@ -159,14 +163,47 @@ int OnCalculate(const int rates_total,
          ExtBBWBuffer[i] = ((upper[k] - lower[k]) / middle[k]) * 100.0;
       else
          ExtBBWBuffer[i] = 0.0;
+   }
 
-      // 2. Calcul O(K) du plus bas local (rapide et sans gel)
-      if(i < InpBandsPeriod + InpLookbackPeriod - 1)
+   // 2. Calcul du Plancher de Compression
+   if(prev_calculated == 0)
+   {
+      // File monotone (Monotonic Deque) en O(N) strict pour le premier chargement complet
+      int deque[];
+      ArrayResize(deque, rates_total);
+      int head = 0;
+      int tail = 0;
+
+      for(int i = InpBandsPeriod - 1; i < rates_total; i++)
       {
-         ExtMinLookbackBuffer[i] = EMPTY_VALUE;
+         // Retirer les éléments sortis de la fenêtre lookback
+         while(head < tail && deque[head] < i - InpLookbackPeriod + 1)
+            head++;
+
+         // Maintenir la monotonie croissante
+         while(head < tail && ExtBBWBuffer[deque[tail - 1]] >= ExtBBWBuffer[i])
+            tail--;
+
+         deque[tail] = i;
+         tail++;
+
+         if(i >= InpBandsPeriod + InpLookbackPeriod - 1)
+            ExtMinLookbackBuffer[i] = ExtBBWBuffer[deque[head]];
+         else
+            ExtMinLookbackBuffer[i] = EMPTY_VALUE;
       }
-      else
+   }
+   else
+   {
+      // Mise à jour rapide sur les 1 ou 2 dernières barres
+      for(int i = start; i < rates_total; i++)
       {
+         if(i < InpBandsPeriod + InpLookbackPeriod - 1)
+         {
+            ExtMinLookbackBuffer[i] = EMPTY_VALUE;
+            continue;
+         }
+
          double minVal = ExtBBWBuffer[i];
          int lookbackStart = i - InpLookbackPeriod + 1;
          if(lookbackStart < InpBandsPeriod - 1) lookbackStart = InpBandsPeriod - 1;
