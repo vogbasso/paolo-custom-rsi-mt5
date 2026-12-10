@@ -57,6 +57,12 @@ enum ENUM_FILTER_MODE
    FILTER_OFF  = 2  // Désactivé / Disabled
 };
 
+enum ENUM_FILTER_SRC
+{
+   FILTSRC_MA4   = 0, // MM 4 (5120) vs MM81920
+   FILTSRC_PRICE = 1  // Prix de clôture vs MM81920 / Close vs MA81920
+};
+
 enum ENUM_TRADE_DIR
 {
    DIR_BOTH      = 0, // Les 2 sens / Both
@@ -86,6 +92,7 @@ input bool               InpShowPOL             = true;         // [✔] Affiche
 input ENUM_TRADE_DIR     InpDirectionPOL        = DIR_BOTH;     // Direction autorisée POL / Allowed POL Direction
 input ENUM_FILTER_MODE   InpFilterMode          = FILTER_AUTO;  // Filtre MM81920 — Polarité / Polarity Filter
 input ENUM_FILTER_MODE   InpFilterModeALI       = FILTER_AUTO;  // Filtre MM81920 — Alignement / Alignment Filter
+input ENUM_FILTER_SRC    InpFilterSource        = FILTSRC_MA4;  // Filtre MM81920 basé sur / Filter based on (MM5120 / Prix)
 input bool               InpEnableEntry1        = true;         // [✔] Activer Entrée 1 (Polarité) / Enable Entry 1
 input bool               InpEnableD2            = true;         // [✔] Activer Entrée D2 (Deuxième Position) / Enable D2
 input double             InpMinSLPercent        = 0.15;         // Distance SL min (% du prix) / Min SL Dist (%)
@@ -593,6 +600,7 @@ int OnCalculate(const int rates_total,
       double val2      = a2[k];
       double val3      = a3[k];
       double val4      = a4[k];
+      double fSrc      = (InpFilterSource == FILTSRC_MA4) ? val4 : cClose; // valeur comparée à la MM81920
 
       // Retrieve state from prior closed bar
       FullState st = (i > 0) ? g_stateHistory[i - 1] : g_stateHistory[0];
@@ -677,8 +685,8 @@ int OnCalculate(const int rates_total,
             polFilterOK = false;
          else
          {
-            if(st.polState == 1 && cClose <= fVal) polFilterOK = false;
-            if(st.polState == -1 && cClose >= fVal) polFilterOK = false;
+            if(st.polState == 1 && fSrc <= fVal) polFilterOK = false;
+            if(st.polState == -1 && fSrc >= fVal) polFilterOK = false;
          }
       }
 
@@ -975,7 +983,7 @@ int OnCalculate(const int rates_total,
                      if(filterActiveALI)
                      {
                         double fVal = mFilt[k];
-                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || cClose <= fVal)
+                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || fSrc <= fVal)
                            passFilt = false;
                      }
 
@@ -1039,7 +1047,7 @@ int OnCalculate(const int rates_total,
                      if(filterActiveALI)
                      {
                         double fVal = mFilt[k];
-                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || cClose >= fVal)
+                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || fSrc >= fVal)
                            passFilt = false;
                      }
 
@@ -1135,10 +1143,10 @@ int OnCalculate(const int rates_total,
             aliFilterOK = false;
          else
          {
-            if(st.aliArmState == 1 && cClose <= fVal) aliFilterOK = false;
-            else if(st.aliArmState == -1 && cClose >= fVal) aliFilterOK = false;
-            else if(st.aliRibbonState == 1 && cClose <= fVal) aliFilterOK = false;
-            else if(st.aliRibbonState == -1 && cClose >= fVal) aliFilterOK = false;
+            if(st.aliArmState == 1 && fSrc <= fVal) aliFilterOK = false;
+            else if(st.aliArmState == -1 && fSrc >= fVal) aliFilterOK = false;
+            else if(st.aliRibbonState == 1 && fSrc <= fVal) aliFilterOK = false;
+            else if(st.aliRibbonState == -1 && fSrc >= fVal) aliFilterOK = false;
          }
       }
 

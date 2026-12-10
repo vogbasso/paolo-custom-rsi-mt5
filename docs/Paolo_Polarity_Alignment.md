@@ -35,6 +35,7 @@
 * **Pullback & Breakout**: MA5 / MA20 pullback breakout, stop fixed at `(MA1280 + MA5120) / 2`.
 * **MA 81920 Filter (Alignment)**: Optional independent filter (`InpFilterModeALI = FILTER_AUTO`). Active in M1 by default (halves max drawdown from $3,492 to $1,753 on Gold M1 and $1,233 to $600 on BTC M1). Set to `FILTER_OFF` to allow counter-trend ALI trades against MA 81920.
   * Note: The Polarity filter and Alignment filter are completely independent.
+* **Filter source** (`InpFilterSource = FILTSRC_MA4`): the MA 81920 filter compares the **MA 5120** (default) or the **close** (`FILTSRC_PRICE`) to the MA 81920. Gold M1 2009-2026, POL1 + POL2: MA 5120 source +$16,546, max drawdown $1,487, 3 losing years out of 18 (close source: +$16,622, $1,626, 4 losing years). ALI: MA 5120 source +$12,833, $1,855, 3 losing years (close source: +$13,310, $1,753, 4 losing years). The MA 5120 does not flip side on every wick around the MA 81920.
 
 ---
 
@@ -66,6 +67,7 @@
 * **Trade Virtuel** : Pullback MM5 / MM20, stop au milieu MM1280 / MM5120, sortie à la première barre orange.
 * **Filtre MM81920 (Alignement)** : Filtre indépendant optionnel (`InpFilterModeALI = FILTER_AUTO`). Actif par défaut en M1 (divise le drawdown max par deux : de 3 492 $ à 1 753 $ sur Gold M1 et de 1 233 $ à 600 $ sur BTC M1). Mettre sur `FILTER_OFF` pour autoriser les trades ALI à contre-tendance de la MM81920 (ex. en mode « achat seulement » ou « vente seulement »).
   * Remarque : Les filtres de la polarité et de l'alignement sont totalement indépendants.
+* **Source du filtre** (`InpFilterSource = FILTSRC_MA4`) : le filtre MM81920 compare la **MM5120** (par défaut) ou la **clôture** (`FILTSRC_PRICE`) à la MM81920. Or M1 2009-2026, POL1 + POL2 : source MM5120 +16 546 $, baisse max 1 487 $, 3 années perdantes sur 18 (source clôture : +16 622 $, 1 626 $, 4 années perdantes). ALI : source MM5120 +12 833 $, 1 855 $, 3 années perdantes (source clôture : +13 310 $, 1 753 $, 4 années perdantes). La MM5120 ne change pas de côté à chaque mèche autour de la MM81920.
 
 ---
 
