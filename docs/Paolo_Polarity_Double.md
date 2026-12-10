@@ -30,7 +30,10 @@ An institutional trend-following indicator based on a 2-Moving-Average cloud (`1
 | `InpUsePartial` | `bool` | `true` | Enable partial take profit (TP1) |
 | `InpTP1_Ratio` | `double` | `1.0` | Risk/Reward ratio for TP1 (1:1 R/R) |
 | `InpTP1_Percent` | `double` | `50.0` | Percentage of position closed at TP1 (50%) |
-| `InpUseFilter81920`| `bool` | `false` | Trend filter based on MA 81920 (recommended on M1) |
+| `InpFilterMode` | `enum` | `FILTER_AUTO` | MA 81920 trend filter: Auto (M1 only), On, Off |
+| `InpFilterSource` | `enum` | `FILTSRC_MA4` | Filter based on: MA 5120, close, or hybrid 20480/81920 cloud (inside the cloud: close, MA 1280 and MA 5120 slope must agree) |
+| `InpCloudMA` | `int` | `20480` | Hybrid cloud MA |
+| `InpHybridSlope` | `int` | `1280` | MA 5120 slope lookback (bars) |
 | `InpEnableAlerts` | `bool` | `true` | Sound and pop-up alerts on closed bars |
 | `InpEnablePush` | `bool` | `false` | Mobile push notifications |
 
@@ -85,7 +88,10 @@ Indicateur institutionnel de suivi de tendance basé sur un nuage de 2 moyennes 
 | `InpUsePartial` | `bool` | `true` | Activer la prise de bénéfice partielle (TP1) |
 | `InpTP1_Ratio` | `double` | `1.0` | Ratio Risque/Rendement du TP1 (1:1 R/R) |
 | `InpTP1_Percent` | `double` | `50.0` | Pourcentage de position clôturé au TP1 (50%) |
-| `InpUseFilter81920`| `bool` | `false` | Filtre de tendance MM81920 (conseillé en M1) |
+| `InpFilterMode` | `enum` | `FILTER_AUTO` | Filtre de tendance MM81920 : Auto (M1 uniquement), Actif, Désactivé |
+| `InpFilterSource` | `enum` | `FILTSRC_MA4` | Filtre basé sur : MM5120, clôture, ou cloud hybride 20480/81920 (dans le cloud : clôture, MM1280 et pente de la MM5120 doivent être d'accord) |
+| `InpCloudMA` | `int` | `20480` | MM du cloud hybride |
+| `InpHybridSlope` | `int` | `1280` | Pente de la MM5120 (bougies) |
 | `InpEnableAlerts` | `bool` | `true` | Alertes sonores et pop-up sur bougie fermée |
 | `InpEnablePush` | `bool` | `false` | Notifications push sur smartphone |
 

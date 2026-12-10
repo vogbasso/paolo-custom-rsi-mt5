@@ -66,6 +66,9 @@
 | `InpColorCont` | `color` | `clrMagenta` | Color for continuation marker |
 | `InpShowSignals` | `bool` | `true` | Enable virtual trade setup and visual tracking |
 | `InpMinSLPercent` | `double` | `0.15` | Minimum SL distance required (% of price) |
+| `InpFilterMode` | `enum` | `FILTER_AUTO` | MA 81920 filter on virtual entries: Auto (M1 only), On, Off. On Gold M1 it halves the max drawdown ($3,492 → $1,753) for a small profit loss |
+| `InpFilterSource` | `enum` | `FILTSRC_MA4` | Filter based on: MA 5120 (default), close, or hybrid 20480/81920 cloud (more profit on Gold M1, larger drawdown) |
+| `InpFilterMA` / `InpCloudMA` / `InpHybridSlope` | `int` | `81920` / `20480` / `1280` | Filter MA, hybrid cloud MA, MA 5120 slope lookback |
 | `InpColorBuy` | `color` | `clrLime` | Buy level and entry arrow color |
 | `InpColorSell` | `color` | `clrCrimson` | Sell level and entry arrow color |
 | `InpColorSL` | `color` | `clrRed` | Stop loss line color |
@@ -118,6 +121,9 @@
 | `InpMA4` | `int` | `5120` | Période de la moyenne 4 (5120) |
 | `InpFast` | `int` | `5` | Période moyenne rapide d'entrée (5) |
 | `InpSignal` | `int` | `20` | Période moyenne signal d'entrée (20) |
+| `InpFilterMode` | `enum` | `FILTER_AUTO` | Filtre MM81920 sur les entrées virtuelles : Auto (M1 uniquement), Actif, Désactivé. Sur l'or M1, il divise la baisse max par deux (3 492 $ → 1 753 $) pour une petite perte de gain |
+| `InpFilterSource` | `enum` | `FILTSRC_MA4` | Filtre basé sur : MM5120 (défaut), clôture, ou cloud hybride 20480/81920 (plus de gain sur l'or M1, baisse plus grande) |
+| `InpFilterMA` / `InpCloudMA` / `InpHybridSlope` | `int` | `81920` / `20480` / `1280` | MM du filtre, MM du cloud hybride, pente de la MM5120 |
 | `InpShowStatus` | `bool` | `true` | Afficher la ligne d'état dans la sous-fenêtre |
 | `InpStatusFontSize`| `int` | `9` | Taille de la police de la ligne d'état |
 | `InpAlerts` | `bool` | `false` | Activer les alertes sur bougie fermée |

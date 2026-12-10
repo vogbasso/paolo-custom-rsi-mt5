@@ -42,6 +42,20 @@ enum ENUM_APP_LANG
    LANG_FR   = 2  // Français
 };
 
+enum ENUM_FILTER_MODE
+{
+   FILTER_AUTO = 0, // Auto (M1 uniquement / M1 only)
+   FILTER_ON   = 1, // Toujours actif / Always on
+   FILTER_OFF  = 2  // Désactivé / Disabled
+};
+
+enum ENUM_FILTER_SRC
+{
+   FILTSRC_MA4    = 0, // MM 4 (5120) vs MM81920
+   FILTSRC_PRICE  = 1, // Prix de clôture vs MM81920 / Close vs MA81920
+   FILTSRC_HYBRID = 2  // Hybride cloud 20480/81920 / Hybrid cloud 20480/81920
+};
+
 //+------------------------------------------------------------------+
 //| Input Parameters                                                 |
 //+------------------------------------------------------------------+
@@ -78,6 +92,11 @@ input color              InpColorCont           = clrMagenta;   // Couleur conti
 input group "=== 4. Signaux & Trade Virtuel / Signals & Virtual Trade ==="
 input bool               InpShowSignals         = true;         // [✔] Afficher Trade Virtuel / Show Virtual Trade
 input double             InpMinSLPercent        = 0.15;         // Distance SL min (% du prix) / Min SL Distance (%)
+input ENUM_FILTER_MODE   InpFilterMode          = FILTER_AUTO;  // Filtre MM81920 / MA81920 filter (Auto = M1)
+input ENUM_FILTER_SRC    InpFilterSource        = FILTSRC_MA4;  // Filtre basé sur / Filter based on
+input int                InpFilterMA            = 81920;        // Période filtre / Filter MA (81920)
+input int                InpCloudMA             = 20480;        // MM du cloud hybride / Hybrid cloud MA
+input int                InpHybridSlope         = 1280;         // Pente MM5120 sur N bougies / MA5120 slope bars
 input color              InpColorBuy            = clrLime;      // Couleur niveau & entrée achat / Buy color
 input color              InpColorSell           = clrCrimson;   // Couleur niveau & entrée vente / Sell color
 input color              InpColorSL             = clrRed;       // Couleur ligne Stop Loss / Stop Loss line color
@@ -98,6 +117,8 @@ double BufferContinuation[];
 double BufferHoldState[];
 
 int      h_ma1, h_ma2, h_ma3, h_ma4, h_fast, h_signal, h_atr;
+int      h_filt = INVALID_HANDLE, h_mid = INVALID_HANDLE;
+bool     g_useFilt = false, g_hybrid = false;
 bool     isFrench = false;
 bool     firstRun = true;
 datetime lastAlertTime = 0;
@@ -405,6 +426,19 @@ int OnInit()
    h_signal = iMA(_Symbol, _Period, InpSignal, 0, InpMAMethod, InpPrice);
    h_atr    = iATR(_Symbol, _Period, 14);
 
+   g_useFilt = (InpFilterMode == FILTER_ON || (InpFilterMode == FILTER_AUTO && _Period == PERIOD_M1));
+   g_hybrid  = (g_useFilt && InpFilterSource == FILTSRC_HYBRID);
+   if(g_useFilt)
+   {
+      h_filt = iMA(_Symbol, _Period, InpFilterMA, 0, InpMAMethod, InpPrice);
+      if(h_filt == INVALID_HANDLE) return INIT_FAILED;
+   }
+   if(g_hybrid)
+   {
+      h_mid = iMA(_Symbol, _Period, InpCloudMA, 0, InpMAMethod, InpPrice);
+      if(h_mid == INVALID_HANDLE) return INIT_FAILED;
+   }
+
    if(h_ma1 == INVALID_HANDLE || h_ma2 == INVALID_HANDLE || h_ma3 == INVALID_HANDLE || 
       h_ma4 == INVALID_HANDLE || h_fast == INVALID_HANDLE || h_signal == INVALID_HANDLE || h_atr == INVALID_HANDLE)
    {
@@ -427,6 +461,8 @@ void OnDeinit(const int reason)
    IndicatorRelease(h_fast);
    IndicatorRelease(h_signal);
    IndicatorRelease(h_atr);
+   if(h_filt != INVALID_HANDLE) IndicatorRelease(h_filt);
+   if(h_mid  != INVALID_HANDLE) IndicatorRelease(h_mid);
    ObjectsDeleteAll(0, objPrefix);
 }
 
@@ -461,6 +497,9 @@ int OnCalculate(const int rates_total,
       BarsCalculated(h_atr) < rates_total)
       return 0;
 
+   if(g_useFilt && BarsCalculated(h_filt) < rates_total) return 0;
+   if(g_hybrid  && BarsCalculated(h_mid)  < rates_total) return 0;
+
    if(firstRun)
    {
       if(rates_total > 2)
@@ -488,6 +527,18 @@ int OnCalculate(const int rates_total,
    if(CopyBuffer(h_fast, 0, 0, to_copy, mFast) != to_copy) return 0;
    if(CopyBuffer(h_signal, 0, 0, to_copy, mSig) != to_copy) return 0;
    if(CopyBuffer(h_atr, 0, 0, to_copy, atr) != to_copy) return 0;
+
+   double mFilt[], mMid[], ma4x[];
+   ArraySetAsSeries(mFilt, false); ArraySetAsSeries(mMid, false); ArraySetAsSeries(ma4x, false);
+   int base_x = 0;
+   if(g_useFilt && CopyBuffer(h_filt, 0, 0, to_copy, mFilt) != to_copy) return 0;
+   if(g_hybrid)
+   {
+      if(CopyBuffer(h_mid, 0, 0, to_copy, mMid) != to_copy) return 0;
+      int ext = MathMin(rates_total, to_copy + InpHybridSlope);
+      if(CopyBuffer(h_ma4, 0, 0, ext, ma4x) != ext) return 0;
+      base_x = rates_total - ext;
+   }
 
    int base_idx = rates_total - to_copy;
 
@@ -543,6 +594,37 @@ int OnCalculate(const int rates_total,
       double cLow   = low[i];
       double cOpen  = open[i];
       double cClose = close[i];
+      bool fBuy = true, fSell = true;
+      if(g_useFilt)
+      {
+         fBuy = false; fSell = false;
+         double fV = mFilt[k];
+         if(i >= InpFilterMA - 1 && fV > 0.0 && fV != EMPTY_VALUE)
+         {
+            if(InpFilterSource == FILTSRC_HYBRID)
+            {
+               int kx = i - base_x;
+               double mid = mMid[k];
+               if(i >= InpCloudMA - 1 && kx - InpHybridSlope >= 0 && mid > 0.0 && mid != EMPTY_VALUE)
+               {
+                  double cLo = MathMin(mid, fV), cHi = MathMax(mid, fV);
+                  bool inCloud = (a4 > cLo && a4 < cHi);
+                  double slope = ma4x[kx] - ma4x[kx - InpHybridSlope];
+                  if(inCloud)
+                  {
+                     fBuy  = (cClose > a4 && a3 > a4 && slope > 0.0);
+                     fSell = (cClose < a4 && a3 < a4 && slope < 0.0);
+                  }
+                  else { fBuy = (a4 > fV); fSell = (a4 < fV); }
+               }
+            }
+            else
+            {
+               double s = (InpFilterSource == FILTSRC_PRICE) ? cClose : a4;
+               fBuy = (s > fV); fSell = (s < fV);
+            }
+         }
+      }
       double curATR = atr[k];
       if(curATR <= 0.0) curATR = _Point * 10;
 
@@ -705,7 +787,7 @@ int OnCalculate(const int rates_total,
                      double entryP = MathMax(cOpen, st.freezeLevel);
                      double slDist = entryP - plannedSL;
 
-                     if(plannedSL < entryP && (slDist / entryP) >= (InpMinSLPercent / 100.0))
+                     if(fBuy && plannedSL < entryP && (slDist / entryP) >= (InpMinSLPercent / 100.0))
                      {
                         st.tradeActive = true;
                         st.tradeDir    = 1;
@@ -732,7 +814,8 @@ int OnCalculate(const int rates_total,
                      }
                      else
                      {
-                        string ignTxt = isFrench ? "Ignoré (stop trop proche)" : "Ignored (SL too close)";
+                        string ignTxt = !fBuy ? (isFrench ? "Filtré MM81920" : "Filtered MA81920")
+                                              : (isFrench ? "Ignoré (stop trop proche)" : "Ignored (SL too close)");
                         double markPrice = cLow - InpPriceMarkOffsetATR * curATR;
                         DrawSignal(StringFormat("TR_IGN_%I64d", (long)cTime), cTime, markPrice, 251, clrGray, ignTxt, true, curATR);
 
@@ -771,7 +854,7 @@ int OnCalculate(const int rates_total,
                      double entryP = MathMin(cOpen, st.freezeLevel);
                      double slDist = plannedSL - entryP;
 
-                     if(plannedSL > entryP && (slDist / entryP) >= (InpMinSLPercent / 100.0))
+                     if(fSell && plannedSL > entryP && (slDist / entryP) >= (InpMinSLPercent / 100.0))
                      {
                         st.tradeActive = true;
                         st.tradeDir    = -1;
@@ -798,7 +881,8 @@ int OnCalculate(const int rates_total,
                      }
                      else
                      {
-                        string ignTxt = isFrench ? "Ignoré (stop trop proche)" : "Ignored (SL too close)";
+                        string ignTxt = !fSell ? (isFrench ? "Filtré MM81920" : "Filtered MA81920")
+                                               : (isFrench ? "Ignoré (stop trop proche)" : "Ignored (SL too close)");
                         double markPrice = cHigh + InpPriceMarkOffsetATR * curATR;
                         DrawSignal(StringFormat("TR_IGN_%I64d", (long)cTime), cTime, markPrice, 251, clrGray, ignTxt, false, curATR);
 

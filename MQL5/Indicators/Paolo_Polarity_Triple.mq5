@@ -44,6 +44,20 @@ enum ENUM_STOP_MODE
    STOP_CLOUD_EDGE       = 1  // Bord opposé du nuage / Opposite Cloud Edge
 };
 
+enum ENUM_FILTER_MODE
+{
+   FILTER_AUTO = 0, // Auto (M1 uniquement / M1 only)
+   FILTER_ON   = 1, // Toujours actif / Always on
+   FILTER_OFF  = 2  // Désactivé / Disabled
+};
+
+enum ENUM_FILTER_SRC
+{
+   FILTSRC_MA4    = 0, // MM5120 vs MM81920
+   FILTSRC_PRICE  = 1, // Prix de clôture vs MM81920 / Close vs MA81920
+   FILTSRC_HYBRID = 2  // Hybride cloud 20480/81920 / Hybrid cloud 20480/81920
+};
+
 //+------------------------------------------------------------------+
 //| Input Parameters                                                 |
 //+------------------------------------------------------------------+
@@ -70,7 +84,10 @@ input int                InpBufferSLPoints   = 0;           // Marge ajoutée au
 input bool               InpUsePartial       = true;        // Activer TP1 Partiel / Enable Partial TP1
 input double             InpTP1_Ratio        = 1.0;         // Ratio R/R du TP1 / TP1 Risk-Reward Ratio
 input double             InpTP1_Percent      = 50.0;        // Pourcentage clôturé au TP1 / TP1 Closed %
-input bool               InpUseFilter81920   = false;       // Filtre tendance MM81920 / Filter MA 81920
+input ENUM_FILTER_MODE   InpFilterMode       = FILTER_AUTO; // Filtre MM81920 / MA81920 filter (Auto = M1)
+input ENUM_FILTER_SRC    InpFilterSource     = FILTSRC_HYBRID; // Filtre basé sur / Filter based on
+input int                InpCloudMA          = 20480;       // MM du cloud hybride / Hybrid cloud MA
+input int                InpHybridSlope      = 1280;        // Pente MM5120 sur N bougies / MA5120 slope bars
 
 input group "=== 4. Alertes / Alerts ==="
 input bool               InpEnableAlerts     = true;        // Alertes sonores & pop-up / Sound & pop-up alerts
@@ -83,6 +100,9 @@ double BufferPolarity[];
 double BufferPolarityColor[];
 
 int h_ma5, h_ma20, h_ma320, h_ma1280, h_ma5120, h_ma81920;
+int h_ma20480 = INVALID_HANDLE;
+bool g_useFilt = false;
+bool g_hybrid  = false;
 bool isFrench = false;
 string shortName = "Paolo_PolTriple";
 
@@ -161,8 +181,12 @@ int OnInit()
    h_ma320  = iMA(_Symbol, _Period, InpPeriodIntermediate, 0, MODE_SMA, InpAppliedPrice);
    h_ma1280 = iMA(_Symbol, _Period, InpPeriodCloud1, 0, MODE_SMA, InpAppliedPrice);
    h_ma5120 = iMA(_Symbol, _Period, InpPeriodCloud2, 0, MODE_SMA, InpAppliedPrice);
-   if(InpUseFilter81920)
+   g_useFilt = (InpFilterMode == FILTER_ON || (InpFilterMode == FILTER_AUTO && _Period == PERIOD_M1));
+   g_hybrid  = (g_useFilt && InpFilterSource == FILTSRC_HYBRID);
+   if(g_useFilt)
       h_ma81920 = iMA(_Symbol, _Period, 81920, 0, MODE_SMA, InpAppliedPrice);
+   if(g_hybrid)
+      h_ma20480 = iMA(_Symbol, _Period, InpCloudMA, 0, MODE_SMA, InpAppliedPrice);
 
    if(h_ma5 == INVALID_HANDLE || h_ma20 == INVALID_HANDLE || h_ma320 == INVALID_HANDLE || h_ma1280 == INVALID_HANDLE || h_ma5120 == INVALID_HANDLE)
    {
@@ -183,7 +207,8 @@ void OnDeinit(const int reason)
    IndicatorRelease(h_ma1280);
    IndicatorRelease(h_ma5120);
    IndicatorRelease(h_ma320);
-   if(InpUseFilter81920) IndicatorRelease(h_ma81920);
+   if(g_useFilt && h_ma81920 != INVALID_HANDLE) IndicatorRelease(h_ma81920);
+   if(h_ma20480 != INVALID_HANDLE) IndicatorRelease(h_ma20480);
    ObjectsDeleteAll(0, shortName + "_");
 }
 
@@ -259,7 +284,9 @@ int OnCalculate(const int rates_total,
       BarsCalculated(h_ma320) < rates_total || BarsCalculated(h_ma1280) < rates_total || BarsCalculated(h_ma5120) < rates_total)
       return 0;
 
-   if(InpUseFilter81920 && BarsCalculated(h_ma81920) < rates_total)
+   if(g_useFilt && BarsCalculated(h_ma81920) < rates_total)
+      return 0;
+   if(g_hybrid && BarsCalculated(h_ma20480) < rates_total)
       return 0;
 
    double ma5[], ma20[], ma320[], ma1280[], ma5120[], ma81920[];
@@ -274,10 +301,16 @@ int OnCalculate(const int rates_total,
    if(CopyBuffer(h_ma320, 0, 0, rates_total, ma320) <= 0) return 0;
    if(CopyBuffer(h_ma1280, 0, 0, rates_total, ma1280) <= 0) return 0;
    if(CopyBuffer(h_ma5120, 0, 0, rates_total, ma5120) <= 0) return 0;
-   if(InpUseFilter81920)
+   if(g_useFilt)
    {
       ArraySetAsSeries(ma81920, false);
       if(CopyBuffer(h_ma81920, 0, 0, rates_total, ma81920) <= 0) return 0;
+   }
+   double ma20480[];
+   if(g_hybrid)
+   {
+      ArraySetAsSeries(ma20480, false);
+      if(CopyBuffer(h_ma20480, 0, 0, rates_total, ma20480) <= 0) return 0;
    }
 
    if(ArraySize(g_stateHistory) < rates_total)
@@ -379,7 +412,7 @@ int OnCalculate(const int rates_total,
 
       // 2. Active Filter 81920 Check (Blocked in both directions before ready)
       bool filterAllowed = true;
-      if(InpUseFilter81920)
+      if(g_useFilt)
       {
          if(i < 81920 - 1 || ma81920[i] == EMPTY_VALUE || ma81920[i] <= 0.0)
          {
@@ -387,8 +420,33 @@ int OnCalculate(const int rates_total,
          }
          else
          {
-            if(st.polarity == 1 && cClose <= ma81920[i]) filterAllowed = false;
-            if(st.polarity == -1 && cClose >= ma81920[i]) filterAllowed = false;
+            double fV = ma81920[i];
+            double v5120 = ma5120[i];
+            bool okBuy, okSell;
+            if(InpFilterSource == FILTSRC_HYBRID)
+            {
+               if(i < InpCloudMA - 1 || i < InpHybridSlope || ma20480[i] <= 0.0 || ma20480[i] == EMPTY_VALUE)
+               { okBuy = false; okSell = false; }
+               else
+               {
+                  double cLo = MathMin(ma20480[i], fV), cHi = MathMax(ma20480[i], fV);
+                  bool inCloud = (v5120 > cLo && v5120 < cHi);
+                  double slope = v5120 - ma5120[i - InpHybridSlope];
+                  if(inCloud)
+                  {
+                     okBuy  = (cClose > v5120 && ma1280[i] > v5120 && slope > 0.0);
+                     okSell = (cClose < v5120 && ma1280[i] < v5120 && slope < 0.0);
+                  }
+                  else { okBuy = (v5120 > fV); okSell = (v5120 < fV); }
+               }
+            }
+            else
+            {
+               double s = (InpFilterSource == FILTSRC_PRICE) ? cClose : v5120;
+               okBuy = (s > fV); okSell = (s < fV);
+            }
+            if(st.polarity == 1 && !okBuy) filterAllowed = false;
+            if(st.polarity == -1 && !okSell) filterAllowed = false;
          }
       }
 
