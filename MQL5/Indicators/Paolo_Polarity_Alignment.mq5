@@ -59,8 +59,9 @@ enum ENUM_FILTER_MODE
 
 enum ENUM_FILTER_SRC
 {
-   FILTSRC_MA4   = 0, // MM 4 (5120) vs MM81920
-   FILTSRC_PRICE = 1  // Prix de clôture vs MM81920 / Close vs MA81920
+   FILTSRC_MA4    = 0, // MM 4 (5120) vs MM81920
+   FILTSRC_PRICE  = 1, // Prix de clôture vs MM81920 / Close vs MA81920
+   FILTSRC_HYBRID = 2  // Hybride cloud 20480/81920 / Hybrid cloud 20480/81920
 };
 
 enum ENUM_TRADE_DIR
@@ -92,7 +93,10 @@ input bool               InpShowPOL             = true;         // [✔] Affiche
 input ENUM_TRADE_DIR     InpDirectionPOL        = DIR_BOTH;     // Direction autorisée POL / Allowed POL Direction
 input ENUM_FILTER_MODE   InpFilterMode          = FILTER_AUTO;  // Filtre MM81920 — Polarité / Polarity Filter
 input ENUM_FILTER_MODE   InpFilterModeALI       = FILTER_AUTO;  // Filtre MM81920 — Alignement / Alignment Filter
-input ENUM_FILTER_SRC    InpFilterSource        = FILTSRC_MA4;  // Filtre MM81920 basé sur / Filter based on (MM5120 / Prix)
+input ENUM_FILTER_SRC    InpFilterSource        = FILTSRC_HYBRID; // Filtre MM81920 Polarité basé sur / Polarity filter based on
+input ENUM_FILTER_SRC    InpFilterSourceALI     = FILTSRC_MA4;    // Filtre MM81920 Alignement basé sur / Alignment filter based on
+input int                InpCloudMA             = 20480;          // MM du cloud hybride / Hybrid cloud MA (20480)
+input int                InpHybridSlope         = 1280;           // Pente MM5120 sur N bougies / MA5120 slope bars (1280)
 input bool               InpEnableEntry1        = true;         // [✔] Activer Entrée 1 (Polarité) / Enable Entry 1
 input bool               InpEnableD2            = true;         // [✔] Activer Entrée D2 (Deuxième Position) / Enable D2
 input double             InpMinSLPercent        = 0.15;         // Distance SL min (% du prix) / Min SL Dist (%)
@@ -137,6 +141,8 @@ double BufferContinuation[];
 double BufferAliHold[];
 
 int      h_fast, h_sig, h_ma1, h_ma2, h_ma3, h_ma4, h_filt, h_atr;
+int      h_mid = INVALID_HANDLE;   // MM20480 du cloud hybride
+bool     hybridNeeded = false;
 bool     isFrench = false;
 bool     firstRun = true;
 datetime lastAlertTime = 0;
@@ -456,6 +462,13 @@ int OnInit()
       return INIT_FAILED;
    }
 
+   hybridNeeded = (InpFilterSource == FILTSRC_HYBRID || InpFilterSourceALI == FILTSRC_HYBRID);
+   if(hybridNeeded)
+   {
+      h_mid = iMA(_Symbol, _Period, InpCloudMA, 0, InpMAMethod, InpPrice);
+      if(h_mid == INVALID_HANDLE) return INIT_FAILED;
+   }
+
    return INIT_SUCCEEDED;
 }
 
@@ -469,8 +482,26 @@ void OnDeinit(const int reason)
    IndicatorRelease(h_ma3);
    IndicatorRelease(h_ma4);
    IndicatorRelease(h_filt);
+   if(h_mid != INVALID_HANDLE) IndicatorRelease(h_mid);
    IndicatorRelease(h_atr);
    ObjectsDeleteAll(0, objPrefix);
+}
+
+//--- Sens autorisés par le filtre MM81920 selon la source choisie
+void SetDirFilter(const ENUM_FILTER_SRC src, const double v4, const double cl, const double fV,
+                  const bool hybOK, const bool inCloud, const bool hBuy, const bool hSell,
+                  bool &okBuy, bool &okSell)
+{
+   if(src == FILTSRC_HYBRID)
+   {
+      if(!hybOK)  { okBuy = false; okSell = false; return; }
+      if(inCloud) { okBuy = hBuy;  okSell = hSell; return; }
+      okBuy = (v4 > fV); okSell = (v4 < fV);
+      return;
+   }
+   double s = (src == FILTSRC_PRICE) ? cl : v4;
+   okBuy  = (s > fV);
+   okSell = (s < fV);
 }
 
 //+------------------------------------------------------------------+
@@ -509,6 +540,9 @@ int OnCalculate(const int rates_total,
    if(filterActive && BarsCalculated(h_filt) < rates_total)
       return 0;
 
+   if(filterActive && hybridNeeded && BarsCalculated(h_mid) < rates_total)
+      return 0;
+
    if(firstRun)
    {
       if(rates_total > 2) lastAlertTime = time[rates_total - 2];
@@ -537,6 +571,18 @@ int OnCalculate(const int rates_total,
    if(CopyBuffer(h_ma4,    0, 0, to_copy, a4) != to_copy) return 0;
    if(CopyBuffer(h_atr,    0, 0, to_copy, atr) != to_copy) return 0;
    if(filterActive && CopyBuffer(h_filt, 0, 0, to_copy, mFilt) != to_copy) return 0;
+
+   double mMid[], a4x[];
+   ArraySetAsSeries(mMid, false);
+   ArraySetAsSeries(a4x, false);
+   int base_x = 0;
+   if(filterActive && hybridNeeded)
+   {
+      if(CopyBuffer(h_mid, 0, 0, to_copy, mMid) != to_copy) return 0;
+      int ext = MathMin(rates_total, to_copy + InpHybridSlope);
+      if(CopyBuffer(h_ma4, 0, 0, ext, a4x) != ext) return 0;
+      base_x = rates_total - ext;
+   }
 
    int base_idx = rates_total - to_copy;
 
@@ -600,7 +646,31 @@ int OnCalculate(const int rates_total,
       double val2      = a2[k];
       double val3      = a3[k];
       double val4      = a4[k];
-      double fSrc      = (InpFilterSource == FILTSRC_MA4) ? val4 : cClose; // valeur comparée à la MM81920
+      bool fBuyPOL = true, fSellPOL = true, fBuyALI = true, fSellALI = true;
+      if(filterActive && i >= InpFilterMA - 1)
+      {
+         double fV = mFilt[k];
+         if(fV > 0.0 && fV != EMPTY_VALUE)
+         {
+            bool hybOK = false, inCloud = false, hBuy = false, hSell = false;
+            if(hybridNeeded)
+            {
+               double mid = mMid[k];
+               int kx = i - base_x;
+               if(mid > 0.0 && mid != EMPTY_VALUE && kx - InpHybridSlope >= 0 && i >= InpCloudMA - 1)
+               {
+                  double cLo = MathMin(mid, fV), cHi = MathMax(mid, fV);
+                  inCloud = (val4 > cLo && val4 < cHi);
+                  double slope = a4x[kx] - a4x[kx - InpHybridSlope];
+                  hBuy  = (cClose > val4 && val3 > val4 && slope > 0.0);
+                  hSell = (cClose < val4 && val3 < val4 && slope < 0.0);
+                  hybOK = true;
+               }
+            }
+            SetDirFilter(InpFilterSource,    val4, cClose, fV, hybOK, inCloud, hBuy, hSell, fBuyPOL, fSellPOL);
+            SetDirFilter(InpFilterSourceALI, val4, cClose, fV, hybOK, inCloud, hBuy, hSell, fBuyALI, fSellALI);
+         }
+      }
 
       // Retrieve state from prior closed bar
       FullState st = (i > 0) ? g_stateHistory[i - 1] : g_stateHistory[0];
@@ -685,8 +755,8 @@ int OnCalculate(const int rates_total,
             polFilterOK = false;
          else
          {
-            if(st.polState == 1 && fSrc <= fVal) polFilterOK = false;
-            if(st.polState == -1 && fSrc >= fVal) polFilterOK = false;
+            if(st.polState == 1 && !fBuyPOL) polFilterOK = false;
+            if(st.polState == -1 && !fSellPOL) polFilterOK = false;
          }
       }
 
@@ -983,7 +1053,7 @@ int OnCalculate(const int rates_total,
                      if(filterActiveALI)
                      {
                         double fVal = mFilt[k];
-                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || fSrc <= fVal)
+                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || !fBuyALI)
                            passFilt = false;
                      }
 
@@ -1047,7 +1117,7 @@ int OnCalculate(const int rates_total,
                      if(filterActiveALI)
                      {
                         double fVal = mFilt[k];
-                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || fSrc >= fVal)
+                        if(i < InpFilterMA - 1 || fVal <= 0.0 || fVal == EMPTY_VALUE || !fSellALI)
                            passFilt = false;
                      }
 
@@ -1143,10 +1213,10 @@ int OnCalculate(const int rates_total,
             aliFilterOK = false;
          else
          {
-            if(st.aliArmState == 1 && fSrc <= fVal) aliFilterOK = false;
-            else if(st.aliArmState == -1 && fSrc >= fVal) aliFilterOK = false;
-            else if(st.aliRibbonState == 1 && fSrc <= fVal) aliFilterOK = false;
-            else if(st.aliRibbonState == -1 && fSrc >= fVal) aliFilterOK = false;
+            if(st.aliArmState == 1 && !fBuyALI) aliFilterOK = false;
+            else if(st.aliArmState == -1 && !fSellALI) aliFilterOK = false;
+            else if(st.aliRibbonState == 1 && !fBuyALI) aliFilterOK = false;
+            else if(st.aliRibbonState == -1 && !fSellALI) aliFilterOK = false;
          }
       }
 
